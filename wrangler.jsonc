@@ -1,9 +1,9 @@
 {
-  "name": "pongdang-push",
-  "main": "worker.js",
+  "name": "pongdang",
+  "main": "push/worker.js",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "build": {"command": "node build.mjs"},
+  "build": {"command": "node push/build.mjs"},
   "durable_objects": {"bindings": [{"name": "BELL", "class_name": "Bell"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["Bell"]}],
   "triggers": {"crons": ["* * * * *"]},

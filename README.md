@@ -10,7 +10,7 @@
 - `firestore.rules` 서버 보안 규칙. Firebase 콘솔에 그대로 붙여넣는다
 - `js/shared.js` 앱, 알림, 알림 서버가 함께 쓰는 계산(이름 넣기, 인사 시각)
 - `js/push.js` 알림 켜고 끄기와 안내 / `sw.js` 알림 보여 주기 / `js/push-url.js` 알림 서버 주소. 비우면 알림 기능이 숨는다
-- `push/` 알림 서버(Cloudflare Workers). 저장소와 연결해 두면 push할 때 함께 배포된다. 비밀 값은 서버가 스스로 만들어 보관한다
+- `push/`와 `wrangler.jsonc` 알림 서버(Cloudflare Workers). 저장소와 연결해 두면 push할 때 함께 배포된다. 비밀 값은 서버가 스스로 만들어 보관한다
 - `manifest.json` 홈 화면에 추가했을 때의 이름과 아이콘
 - `js/ai.js` AI를 연결할 자리. 지금은 연결된 것이 없다. API 키를 이 폴더에 적으면 누구나 볼 수 있으니 적지 말 것
 - `js/store.js` 메시지 해석, 예약과 인사 만들기, 날짜와 레벨 계산
