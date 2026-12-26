@@ -97,7 +97,7 @@ const CLOUD = {
       const json = make();
       if (new Blob([json]).size > 95e4) throw new Error('full');
       await F.setDoc(F.doc(this.db, 'app', 'studio'), {json, at: F.serverTimestamp()});
-      this.last = json; const old = this.files; this.files = C.files = files; DB.write('studio', C);
+      this.last = json; const old = this.files; this.files = C.files = files; DB.write('studio', C); PUSH.ping();
       for (const id of drop) for (let k = 0; k < old[id]; k++) F.deleteDoc(F.doc(this.db, 'files', `${id.slice(2)}_${k}`)).catch(() => {});
     } catch (e) { console.error(e); toast(e.message === 'full' ? '메시지가 너무 많아요. 기록에서 오래된 것을 지워 주세요' : '모두에게 보내지 못했어요. 연결을 확인하고 다시 해 주세요'); }
     this.busy = false;

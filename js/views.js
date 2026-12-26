@@ -53,7 +53,7 @@ const TABS = {
           ${UI.edit ? `<i class="pick">${I.check}</i>` : ''}${face(a)}<div><b>${esc(a.이름)}</b><p>${m ? esc(preview(hit || m)) : '아직 메시지가 없어요'}</p></div><aside>${m ? listDate(m.ts) : ''}${n ? `<em>${count(n)}</em>` : ''}</aside></button>`;
       };
       const fav = all.filter(x => room(x.a).fav), rest = all.filter(x => !room(x.a).fav);
-      return `${fav.length ? `<h2>즐겨찾는 채팅방</h2>${fav.map(row).join('')}` : ''}${fav.length && rest.length ? '<hr>' : ''}${rest.length ? `<h2>최근 채팅방</h2>${rest.map(row).join('')}` : ''}`;
+      return `${q || UI.edit ? '' : PUSH.card()}${fav.length ? `<h2>즐겨찾는 채팅방</h2>${fav.map(row).join('')}` : ''}${fav.length && rest.length ? '<hr>' : ''}${rest.length ? `<h2>최근 채팅방</h2>${rest.map(row).join('')}` : ''}`;
     },
   },
   more: {
@@ -204,8 +204,9 @@ const PAGES = {
     return {html: `${bar('pongdang Level')}<div class="scroll pad"><div class="lv">${I.level}<strong>Lv.${l.lv}</strong><p>가장 오래 구독한 날 ${l.days}일</p><i><s style="width:${pct}%"></s></i><small>${l.next ? `다음 레벨까지 ${l.next - l.days}일` : '최고 레벨이에요'}</small></div>
       <h2>레벨별 답장 글자 수</h2>${LEVELS.map(([d, n], i) => `<div class="step ${i + 1 === l.lv ? 'on' : ''}"><b>Lv.${i + 1}</b><span>${i ? `${d}일부터` : '구독 시작'}</span><span>${n}자</span></div>`).join('')}</div>`};
   },
-  setup: () => ({html: `${bar('설정')}<div class="scroll pad"><h2>채팅</h2>
-      ${toggle('banner', '새 메시지 알림', '다른 화면을 볼 때 위쪽에 알려 줘요')}${toggle('typing', '입력 중 표시', '메시지가 오기 전에 점 세 개가 나와요')}
+  setup: () => ({html: `${bar('설정')}<div class="scroll pad"><h2>알림</h2>
+      ${PUSH.row()}${toggle('banner', '앱 안에서 알림', '다른 화면을 볼 때 위쪽에 알려 줘요')}
+      <h2>채팅</h2>${toggle('typing', '입력 중 표시', '메시지가 오기 전에 점 세 개가 나와요')}
       <div class="set"><span>글자 크기</span><div class="seg" role="radiogroup" aria-label="글자 크기">${['작게', '보통', '크게'].map((t, i) => `<button role="radio" aria-checked="${S.set.size === i}" data-do="size:${i}">${t}</button>`).join('')}</div></div>
       ${OWNER.on ? `<h2>관리</h2><button class="item flat" data-do="go:admin"><span>관리자 화면</span>${I.next}</button>` : ''}
       <h2>계정</h2><button class="item flat" data-do="go:me"><span>내 프로필 바꾸기</span>${I.next}</button><button class="item flat danger" data-do="reset"><span>모든 데이터 초기화</span></button>

@@ -238,6 +238,13 @@ details p{font-size:14px;line-height:1.6;color:#55535e;padding:0 0 18px}
 .lv p,.lv small{font-size:13px;color:var(--sub)}
 .lv i{width:100%;height:6px;border-radius:3px;background:var(--line);margin:20px 0 8px;overflow:hidden}
 .lv s{display:block;height:100%;background:var(--pt);border-radius:3px}
+.invite{display:flex;align-items:center;gap:10px;margin:2px 0 18px;padding:12px 6px 12px 14px;border-radius:14px;background:var(--pt-soft)}
+.invite p{flex:1;font-size:13px;line-height:1.4;font-weight:500}.invite .soft{background:#fff;color:#6a46c4}.invite .ic{width:32px;height:36px;color:var(--sub)}.invite .ic svg{width:16px;height:16px}
+.guide ol{list-style:none;counter-reset:g;margin:0 0 16px;padding:0}
+.guide li{counter-increment:g;display:grid;grid-template-columns:26px 1fr;gap:12px;padding:10px 0;font-size:15px;line-height:1.45}
+.guide li:before{content:counter(g);width:26px;height:26px;border-radius:50%;background:var(--pt-soft);color:#6a46c4;font-size:13px;font-weight:600;display:grid;place-items:center}
+.guide li svg{display:inline-block;width:19px;height:19px;vertical-align:-4px;margin:0 1px}.guide li small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.guide .fine{margin:0 0 16px}
 .step{display:grid;grid-template-columns:64px 1fr auto;min-height:48px;align-items:center;font-size:14px;color:var(--sub);border-bottom:1px solid var(--line)}
 .step b{font-weight:600}.step.on{color:var(--ink)}.step.on b{color:#6a46c4}
 .set{display:flex;align-items:center;gap:14px;width:100%;min-height:64px}

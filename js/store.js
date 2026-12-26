@@ -105,16 +105,9 @@ function timeline(a, all) {
 const lastOf = a => timeline(a).at(-1);
 const stamp = (a, t = now()) => { const l = timeline(a, true).at(-1)?.ts || ''; return t < l ? l : t; };      // 시각은 앞 메시지보다 빨라지지 않는다
 
-/* ---------- 이름 넣기: 받침에 따라 아/야, 은/는, 이/가, 을/를 ---------- */
-const call = s => {
-  const nick = S.nick || '햇살', c = nick.charCodeAt(nick.length - 1) - 0xAC00, ko = c >= 0 && c < 11172, end = ko && c % 28 > 0;
-  const pair = {은: ['은', '는'], 는: ['은', '는'], 이: ['이', '가'], 가: ['이', '가'], 을: ['을', '를'], 를: ['을', '를']};
-  return (s || '').replaceAll('{이름아}', () => nick + (ko ? end ? '아' : '야' : ''))
-    .replace(/\{이름\}([은는이가을를])(?=\s|$)/g, (_, p) => nick + pair[p][end ? 0 : 1])
-    .replaceAll('{이름}', () => nick);
-};
+const call = s => callAs(s, S.nick);
 const textOf = m => m.by === 'me' ? m.text || '' : call(m.text);
-const preview = m => m.poll ? `[투표] ${m.poll.ask}` : m.media ? `${KINDS[m.media.kind]}${m.media.kind === 'image' ? '을' : m.media.kind === 'video' ? '을' : '를'} 보냈습니다.` : m.voice ? '음성 메시지를 보냈습니다.' : textOf(m);
+const preview = m => m.by === 'me' && !m.media ? m.text || '' : call(briefOf(m));
 
 /* ---------- 레벨: 가장 오래 구독한 날수로 정해진다 ---------- */
 const LEVELS = [[1, 30], [50, 50], [100, 100], [200, 150], [365, 200]];      // [며칠부터, 글자 수]
@@ -124,22 +117,12 @@ const level = () => {
 };
 
 /* ---------- 아티스트가 먼저 보내는 글 만들기 ---------- */
-const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(), 16777619); h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d); return (h ^ h >>> 13) >>> 0; };
-const linesOf = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 // 최근 사흘 안에 보냈어야 할 인사와 말 걸기를 글로 만든다. 앱을 꺼 둔 사이의 것도 다음에 열 때 도착한다
 function makeAutos(a, t) {
-  const posts = postsOf(a.id), old = new Set(posts.map(p => p.id)); let made = false;
-  const put = (id, due, lines, seed) => {
-    if (due > t || due <= Math.max(C.start, room(a).since || 0) || !lines.length || old.has(`${id}-0`)) return;
-    lines[hash(seed) % lines.length].split(' / ').forEach((text, k) => old.has(`${id}-${k}`) || posts.push({id: `${id}-${k}`, due: due + k * 2500, text: text.trim(), auto: true})); made = true;
-  };
-  for (let d = 2; d >= 0; d--) {
-    const day = new Date(t); day.setDate(day.getDate() - d); const ymd = stampOf(day).slice(0, 10);
-    for (const g of a.인사) if (!g.꺼짐 && g.요일.includes(day.getDay())) { const due = ms(`${ymd} ${g.시각}`); if (due > (g.since || 0)) put(`g-${g.id}-${ymd}`, due, linesOf(g.말), ymd + a.id + g.id); }
-    for (let k = 0; k < a.말걸기.횟수; k++) {                                   // 오전 11시부터 밤 10시 사이 아무 때나
-      const span = 660 / a.말걸기.횟수, min = 660 + Math.floor(span * k + hash(ymd + a.id + k) % span);
-      const due = ms(`${ymd} ${pad(Math.floor(min / 60))}:${pad(min % 60)}`); if (due > (a.말걸기.since || 0)) put(`t-${k}-${ymd}`, due, linesOf(a.말걸기.말), k + ymd + a.id);
-    }
+  const posts = postsOf(a.id), old = new Set(posts.map(p => p.id)), from = Math.max(C.start, room(a).since || 0); let made = false;
+  for (const g of autosOf(a, t)) {
+    if (g[0].due > t || g[0].due <= from || old.has(g[0].id)) continue;
+    posts.push(...g.filter(p => !old.has(p.id))); made = true;
   }
   return made;
 }

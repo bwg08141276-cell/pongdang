@@ -343,10 +343,13 @@ const DO = {
   lessOpt(_, el) { el.parentNode.remove(); [...$('#pOpts').children].forEach((x, i) => { x.firstElementChild.placeholder = `항목 ${i + 1}`; }); $('[data-do=moreOpt]').hidden = false; },
   until(n, el) { UI.until = +n; el.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b === el)); },
 
+  push() { PUSH.press(); },
+  pushNo() { S.pushNo = true; save(); drawHome(); },
+  async copyLink() { try { await navigator.clipboard.writeText(SITE); toast('주소를 복사했어요'); } catch { toast('복사하지 못했어요. 주소창의 주소를 길게 눌러 복사해 주세요'); } },
   toggle(k) { S.set[k] = !S.set[k]; save(); $(`[data-do="toggle:${k}"]`).setAttribute('aria-checked', S.set[k]); },
   size(i) { S.set.size = +i; save(); applySize(); fill(); },
   back2(id) { room(open.a).bg = id; save(); fill(); },
-  reset() { ask('모두 초기화할까요?', `이름, 친구, 대화, 설정${OWNER.on && !CLOUD.on ? '과 관리자 화면에서 만든 내용' : ''}이 전부 지워져요.`, '초기화', () => { DB.clear(); loadState(); if (CLOUD.ready) CLOUD.apply(true); UI.pos = {}; applySize(); trail = []; tab = 'chats'; if (location.hash === '#chats') route(); else go('chats'); }); },
+  reset() { ask('모두 초기화할까요?', `이름, 친구, 대화, 설정${OWNER.on && !CLOUD.on ? '과 관리자 화면에서 만든 내용' : ''}이 전부 지워져요.`, '초기화', () => { PUSH.off(); DB.clear(); loadState(); if (CLOUD.ready) CLOUD.apply(true); UI.pos = {}; applySize(); trail = []; tab = 'chats'; if (location.hash === '#chats') route(); else go('chats'); }); },
 };
 installAdmin(DO);
 function wipe(a, hid = false) { delete UI.pos[a.id]; const r = room(a); Object.assign(r, freshRoom(a), {hid, bg: r.bg, since: hid ? Date.now() : 0}); if (hid) r.read = a.대본.length; save(); }
@@ -474,7 +477,7 @@ addEventListener('storage', e => { if (!Object.values(DB.keys).includes(e.key)) 
     if (!DB.idb) toast('이 브라우저에서는 사진과 동영상이 새로고침하면 사라져요');
     tick(true);
     addEventListener('hashchange', route); route();
-    setInterval(() => tick(), 500);
+    setInterval(() => tick(), 500); PUSH.start();
     addEventListener('visibilitychange', () => { if (!document.hidden) { beat = 0; tick(); } });
     splash.classList.add('off'); setTimeout(() => splash.hidden = true, 380);
   } catch (e) {
