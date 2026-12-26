@@ -15,7 +15,7 @@ const I = {
   star: ic('<path d="M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8z"/>'), smile: ic('<circle cx="12" cy="12" r="8.800"/><path d="M8.500 14.200c1.700 2.600 5.300 2.600 7 0M9 9.500v.6M15 9.500v.6"/>'),
   send: ic('<path d="M3.500 5.500l17.500 6-17.500 7 3-6.700zM6.500 11.800l6-.2"/>'), check: ic('<path d="M5 12.500l4.500 4.500L19 7.500"/>'), plus: ic('<path d="M12 5v14M5 12h14"/>'), minus: ic('<path d="M6 12h12"/>'),
   vote: ic('<path d="M5 19.500V6.500a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v13M2.500 19.500h19M8.500 11.500l2.500 2.500 4.500-4.500"/>'), photo: ic('<rect x="3.500" y="5" width="17" height="14" rx="2.500"/><circle cx="9" cy="10" r="1.600"/><path d="M4 17l5-4 3.500 2.500L16 12l4.500 4"/>'),
-  pen: ic('<path d="M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z"/>'), redo: ic('<path d="M4.500 12a7.500 7.500 0 1 0 2.600-5.700L4.500 8.500M4.500 4v4.500H9"/>'), out: ic('<path d="M14 4.500H6.500a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14M10 12h10.500M17 8.500l3.500 3.500-3.500 3.500"/>'), play: ic('<path d="M7.500 5v14l11.500-7z" fill="currentColor"/>'),
+  calendar: ic('<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 9.500h16M8.500 3v3.500M15.500 3v3.500"/>'), pen: ic('<path d="M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z"/>'), redo: ic('<path d="M4.500 12a7.500 7.500 0 1 0 2.600-5.700L4.500 8.500M4.500 4v4.500H9"/>'), out: ic('<path d="M14 4.500H6.500a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14M10 12h10.500M17 8.500l3.500 3.500-3.500 3.500"/>'), play: ic('<path d="M7.500 5v14l11.500-7z" fill="currentColor"/>'),
 };
 const btn = (act, icon, label, cls = '') => `<button class="ic ${cls}" data-do="${act}" aria-label="${label}">${I[icon]}</button>`;
 // 채팅방 말풍선 옆 사진: 누르면 프로필이 열린다
@@ -153,6 +153,10 @@ const meForm = label => `<form id="meForm">
     <label class="field">상태 메시지<input id="meMood" maxlength="20" autocomplete="off" placeholder="20자까지" value="${esc(S.mood)}"></label>
     <button class="cta">${label}</button></form>`;
 
+// 사진 달력에 들어가는 것: 아티스트가 보낸 사진과 동영상
+const shotsOf = a => timeline(a).filter(m => m.by === 'ar' && m.media && m.media.kind !== 'audio');
+const thumb = ({media: {kind, id, poster}}) => { const u = img(kind === 'video' ? poster : id); return u ? `<img src="${u}" alt="">` : kind === 'image' ? '<i class="spin"></i>' : I.play; };
+
 const PAGES = {
   chat(a) {
     const b = backOf(a);
@@ -166,13 +170,23 @@ const PAGES = {
         <div id="emoji" hidden>${EMOJI.map(e => `<button type="button" data-do="put:${e}">${e}</button>`).join('')}</div></footer>`};
   },
   artist(a) {
-    const r = room(a), pics = r.sub ? timeline(a).filter(m => m.media?.kind === 'image').reverse().slice(0, 4) : [];
+    const r = room(a);
     return {cls: 'artistPage', style: `background-image:linear-gradient(#0003,#0009)${img(a.배경) ? `,url("${img(a.배경)}")` : ''}`, html: `
       <header class="bar">${btn('back', 'x', '닫기')}<h1></h1><span>${r.sub ? btn(`fav:${a.id}`, 'star', '즐겨찾기', r.fav ? 'on' : '') + btn(`artistMenu:${a.id}`, 'more', '메뉴') : ''}</span></header>
       <div class="who"><button data-do="view:${a.사진}" ${img(a.사진) ? '' : 'disabled'} aria-label="프로필 사진 크게 보기">${face(a, 'big')}</button>
-        <h2>${badge}${esc(a.이름)}</h2><p>${esc(a.소개)}</p><span class="org">${esc([a.소속 || a.직업, a.이름].join(' · '))}</span>
-        ${pics.length ? `<div class="album">${pics.map(m => `<button data-do="view:${m.media.id}" aria-label="보낸 사진 크게 보기"><img src="${img(m.media.id)}" alt=""></button>`).join('')}</div>` : ''}</div>
+        <h2>${badge}${esc(a.이름)}</h2><p>${esc(a.소개)}</p><span class="org">${esc([a.소속 || a.직업, a.이름].join(' · '))}</span></div>
       <button class="dock" data-do="${r.sub ? 'talk' : 'add'}:${a.id}">${r.sub ? '채팅하기' : 'pongdang 친구추가'}</button>`};
+  },
+  cal(a) {
+    const [y, m] = UI.month.split('-').map(Number), name = `${UI.month}-`, move = d => stampOf(new Date(y, m - 1 + d, 1)).slice(0, 7), label = s => s.replace('-0', '.').replace('-', '.');
+    const first = (timeline(a)[0]?.ts || now()).slice(0, 7), prev = move(-1), next = move(1), days = {};
+    for (const x of shotsOf(a)) if (x.ts.startsWith(name)) (days[+x.ts.slice(8, 10)] ||= []).push(x);
+    const step = (to, ok) => `<button data-do="month:${to}" ${ok ? '' : 'disabled'} aria-label="${label(to)} 보기">${label(to)}</button>`;
+    const cell = d => { const l = days[d], x = l?.at(-1); return l ? `<button data-do="day:${name}${pad(d)}" aria-label="${m}월 ${d}일 사진 ${l.length}장">${thumb(x)}<b>${d}</b>${l.length > 1 ? `<em>${l.length}</em>` : ''}</button>` : `<span class="${name + pad(d) === now().slice(0, 10) ? 'today' : ''}">${d}</span>`; };
+    return {html: `${bar('사진 달력')}<div class="scroll cal"><nav>${step(prev, prev >= first)}<h2>${label(UI.month)}</h2>${step(next, next <= now().slice(0, 7))}</nav>
+      <div class="days">${[...DAYS].map(d => `<i>${d}</i>`).join('')}</div>
+      <div class="grid">${'<span></span>'.repeat(new Date(y, m - 1, 1).getDay())}${Array.from({length: new Date(y, m, 0).getDate()}, (_, i) => cell(i + 1)).join('')}</div>
+      ${Object.keys(days).length ? '' : '<p class="none">이 달에는 받은 사진이 없어요</p>'}</div>`};
   },
   me: () => ({html: `${bar('내 프로필')}<div class="scroll pad">${meForm('저장')}</div>`}),
   hello: () => ({cls: 'hello', html: `<div class="scroll pad"><h1>아티스트가 뭐라고 부르면 좋을까요?</h1><p>메시지 속에서 이 이름으로 불려요. 나중에 언제든 바꿀 수 있어요.</p>${meForm('시작하기')}</div>`}),

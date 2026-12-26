@@ -1,5 +1,5 @@
 /* 버튼 동작, 화면 이동, 메시지 도착 */
-const UI = {find: false, q: '', edit: false, pick: new Set(), fold: false, typing: '', voice: new Set(), asArtist: false, quote: '', mark: '', win: 20, pos: {}, poll: null, until: 10, atab: 'send'};
+const UI = {find: false, q: '', edit: false, pick: new Set(), fold: false, typing: '', voice: new Set(), asArtist: false, quote: '', mark: '', win: 20, pos: {}, poll: null, month: '', day: null, jump: '', until: 10, atab: 'send'};
 const app = $('#app'), home = $('#home'), layer = $('#layer'), pagesEl = $('#pages');
 const player = new Audio();
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -9,8 +9,8 @@ const applySize = () => app.style.setProperty('--fs', ['14px', '15px', '17px'][S
    탭: #friends #chats #more   그 위에 쌓이는 화면: #chat-아이디 #artist-아이디 #back-아이디 #store 등 */
 let tab = 'chats', open = null, trail = [];               // open: 지금 위에 올라온 화면 {name, a, el}
 const go = hash => { location.hash = hash; };
-const parse = h => { const [name, id] = h.replace('#', '').split('-'); return PAGES[name] && (!PAGES[name].length || artist(id)) ? {name, a: artist(id)} : TABS[name] ? {tab: name} : {tab}; };
-function back() { trail.length > 1 ? history.back() : go(open?.a ? 'chats' : tab); }
+const parse = h => { const [name, id] = h.replace('#', '').split('-'); return PAGES[name] && (!PAGES[name].length || artist(id)) && (name !== 'cal' || (UI.month ||= now().slice(0, 7))) ? {name, a: artist(id)} : TABS[name] ? {tab: name} : {tab}; };
+function back() { trail.length > 1 ? history.back() : go(open?.name === 'cal' ? `chat-${open.a.id}` : open?.a ? 'chats' : tab); }
 
 function route() {
   const hash = location.hash, pop = trail.at(-2) === hash;
@@ -51,7 +51,10 @@ function enterRoom() {
   r.hid = false; UI.mark = fresh[0]?.key || ''; UI.win = Math.max(20, back?.win || fresh.length + 8); r.read = r.n; r.items.forEach(x => delete x.un); save();
   UI.asArtist = false; UI.quote = ''; UI.voice.clear(); UI.hits = null;
   $('#text').value = r.draft; roomBar(); composer(); drawLog(true); drawHome();
-  if (back) $('#log').scrollTop = $('#log').scrollHeight - back.up;
+  if (UI.jump) {                                          // 달력에서 고른 사진 자리로
+    const all = timeline(a), i = all.findIndex(m => m.key === UI.jump), key = UI.jump; UI.jump = '';
+    if (i >= 0) { UI.win = Math.max(UI.win, all.length - i + 6); drawLog(); $(`[data-key="${key}"]`, $('#log')).scrollIntoView({block: 'center'}); $('#toEnd').classList.remove('off'); }
+  } else if (back) $('#log').scrollTop = $('#log').scrollHeight - back.up;
   if (room(a).go && !timers[a.id]) play(a, 5000);
 }
 function leaveRoom() {
@@ -165,7 +168,7 @@ function refresh(quiet) {
     beat = 0; tick(q); if (!S.nick) return;
     drawHome();
     if (inRoom()) { if (!UI.hits) roomBar(); drawLog(); }
-    else if (open?.name === 'artist' || open?.name === 'admin') fill();
+    else if (/^(artist|admin|cal)$/.test(open?.name)) fill();
     else if (open?.name === 'studio' && !$('#studio').contains(document.activeElement) && !layer.innerHTML) redo();
   }, 60);
 }
@@ -279,9 +282,20 @@ const DO = {
 
   roomMenu() {
     const a = open.a, r = room(a);
-    show(menuHtml([[`go:artist-${a.id}`, 'person', '프로필 보기'], [`fav:${a.id}`, 'star', r.fav ? '즐겨찾기 해제' : '즐겨찾기'], [`go:back-${a.id}`, 'photo', '배경 바꾸기'], OWNER.on && ['asArtist', 'pen', UI.asArtist ? '아티스트로 쓰기 끄기' : '아티스트로 쓰기'],
+    show(menuHtml([[`go:artist-${a.id}`, 'person', '프로필 보기'], [`fav:${a.id}`, 'star', r.fav ? '즐겨찾기 해제' : '즐겨찾기'], ['cal', 'calendar', '사진 달력'], [`go:back-${a.id}`, 'photo', '배경 바꾸기'], OWNER.on && ['asArtist', 'pen', UI.asArtist ? '아티스트로 쓰기 끄기' : '아티스트로 쓰기'],
       OWNER.on && ['makePoll', 'vote', '투표 만들기'], ['again', 'redo', '대화 처음부터 보기'], ['leave', 'out', '채팅방 나가기', 'danger']]), 'dim');
   },
+  // 사진 달력
+  cal() { UI.month = (shotsOf(open.a).at(-1)?.ts || now()).slice(0, 7); go(`cal-${open.a.id}`); },
+  month(m) { UI.month = m; fill(); },
+  day(d) { UI.day = {list: shotsOf(open.a).filter(m => m.ts.startsWith(d)), k: 0}; DO.dayGo(0); },
+  dayGo(d) {
+    const {list} = UI.day, k = UI.day.k = (UI.day.k + +d + list.length) % list.length, m = list[k], url = m.media.kind === 'image' ? img(m.media.id) : '';
+    show(`${m.media.kind === 'video' ? `<button class="pic film" data-do="film:${m.media.id}" aria-label="동영상 재생">${thumb(m)}<span>${I.play}</span></button>` : url ? `<img src="${url}" alt="${dateLong(m.ts)}에 받은 사진">` : '<i class="spin"></i>'}${btn('close', 'x', '닫기')}
+      <p class="when">${dateLong(m.ts)}<small>${clock(m.ts)}${list.length > 1 ? ` · ${k + 1}/${list.length}` : ''}</small></p>
+      <div class="acts">${list.length > 1 ? btn('dayGo:-1', 'back', '이전 사진') : ''}<button data-do="jump:${m.key}">대화에서 보기</button>${list.length > 1 ? btn('dayGo:1', 'next', '다음 사진') : ''}</div>`, 'viewer');
+  },
+  jump(key) { UI.jump = key; const to = `#chat-${open.a.id}`; trail.at(-2) === to ? history.back() : go(to.slice(1)); },
   again() { const a = open.a; ask('처음부터 다시 볼까요?', '내 답장과 투표가 지워지고, 메시지가 다시 도착해요.', '다시 보기', () => { wipe(a); tick(true); enterRoom(); }); },
   leave() { const a = open.a; ask('채팅방을 나갈까요?', '대화와 내 답장이 지워져요. 구독은 그대로예요.', '나가기', () => { wipe(a, true); go('chats'); }); },
   find() { UI.hits = UI.hits ? null : []; roomBar(); if (UI.hits) $('#find').focus(); else $('#log .hit')?.classList.remove('hit'); },
