@@ -2,6 +2,7 @@
 
    GET  /key      알림을 신청할 때 쓰는 공개 열쇠
    POST /sub      알림 신청 {endpoint}      POST /unsub   신청 취소 {endpoint}
+   GET  /status   신청한 기기가 있는지, 최근에 보낸 결과가 어땠는지 (주소는 보여 주지 않는다)
    POST /ping     관리자가 방금 보냈으니 확인해 달라는 신호. 누가 불러도 서버 내용만 다시 읽으므로 가짜 알림은 보낼 수 없다
    GET  /latest   최근에 도착한 메시지. 알림을 받은 휴대폰이 읽어서 자기 이름을 넣어 보여 준다
 
@@ -27,6 +28,7 @@ export default {
       if (path === 'GET /') return json({ok: true, app: 'pongdang-push'});
       if (path === 'GET /key') return json({key: await bell.publicKey()});
       if (path === 'GET /latest') return json(await bell.latest());
+      if (path === 'GET /status') return json(await bell.status());
       if (path === 'POST /ping') { await bell.check(); return json({ok: true}); }
       if (path === 'POST /sub' || path === 'POST /unsub') {
         const {endpoint} = JSON.parse((await req.text()).slice(0, 3000)), u = URL.parse(endpoint);
@@ -80,6 +82,9 @@ export class Bell extends DurableObject {
     this.sql.exec('INSERT INTO subs (endpoint) VALUES (?)', endpoint);
     return {ok: await this.send(endpoint), first: true};                                    // 잘 도착하는지 바로 한 번 보내 본다
   }
+  async status() { return {now: Date.now(), devices: this.sql.exec('SELECT COUNT(*) AS c FROM subs').one().c ? 'yes' : 'none', waves: this.get('waves') || [], results: this.get('results') || []}; }
+  // 결과는 휴대폰 회사와 응답 번호만 남긴다
+  note(host, status, why = '') { this.set('results', [...this.get('results') || [], {t: Date.now(), host, status, why: String(why).slice(0, 120)}].slice(-12)); }
   async remove(endpoint) { this.sql.exec('DELETE FROM subs WHERE endpoint = ?', endpoint); return {ok: true}; }
 
   /* ---------- 새 글 찾기 ---------- */
@@ -123,6 +128,7 @@ export class Bell extends DurableObject {
       if (this.sql.exec('INSERT OR IGNORE INTO told VALUES (?, ?)', p.id, p.due).rowsWritten && p.due > t - FRESH) fresh = true;
     }
     this.sql.exec('DELETE FROM told WHERE due < ?', t - 3 * 864e5);
+    if (fresh) this.set('waves', [...this.get('waves') || [], t].slice(-5));
     if (fresh) this.get('at') == null ? this.set('at', 0) : this.set('again', true);        // 보내는 중에 또 왔으면 끝난 뒤 한 바퀴 더
   }
   async next() {
@@ -143,11 +149,12 @@ export class Bell extends DurableObject {
     await this.next();
   }
   async send(endpoint) {
+    const host = new URL(endpoint).hostname.split('.').slice(-2).join('.');
     try {
       const r = await fetch(endpoint, {method: 'POST', headers: {authorization: await this.pass(new URL(endpoint).origin), ttl: '86400', urgency: 'high', 'content-length': '0'}, signal: AbortSignal.timeout(10000)});
       if (r.status === 404 || r.status === 410) this.sql.exec('DELETE FROM subs WHERE endpoint = ?', endpoint);      // 앱을 지웠거나 알림을 끈 기기
-      else if (!r.ok) console.error('push', r.status, (await r.text()).slice(0, 200));
+      this.note(host, r.status, r.ok ? '' : await r.text());
       return r.ok;
-    } catch (e) { console.error('push', e.message); return false; }
+    } catch (e) { this.note(host, 0, e.message); return false; }
   }
 }
