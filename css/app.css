@@ -368,6 +368,7 @@ label:has(input[type=file]:focus-visible){outline:2px solid var(--pt);border-rad
 .entry span{flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .entry small{display:block;color:var(--sub);font-size:12px}
 .entry.fan span{display:block;overflow-wrap:anywhere}.entry.fan small{margin:3px 0}
+.pic>.tiny{width:100%;height:100%;object-fit:cover;filter:blur(10px);transform:scale(1.1)}
 .pic>.spin{position:absolute;inset:0;margin:auto}.pic b{display:block;width:100%;aspect-ratio:4/5;background:#26242e}
 .entry svg{width:15px;height:15px;color:#c3c3ca}
 #studio .entry+h2,.auto+h2,#studio .soft+h2{margin-top:28px}

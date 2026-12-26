@@ -11,8 +11,20 @@ const CLOUD = {
   last: '', timer: 0, busy: false, files: {}, wanted: new Map(), counts: {}, limit: 20e6,
   SDK: 'https://www.gstatic.com/firebasejs/13.4.0/firebase-',
 
+  /* 읽기는 SDK(약 0.7MB)를 기다리지 않고 바로 한다. 첫 화면과 사진이 빨리 뜨게 */
+  async read(path) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000);
+    try {
+      const r = await fetch(`${window.__EMULATOR__ ? 'http://127.0.0.1:8080' : 'https://firestore.googleapis.com'}/v1/projects/${FIREBASE.projectId}/databases/(default)/documents/${path}`, {signal: stop.signal});
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`${path} ${r.status}`);
+      return (await r.json()).fields;
+    } finally { clearTimeout(t); }
+  },
   async start() {
     if (!this.on) return;
+    this.files = C.files || {}; this.warm();
+    this.early.then(f => { if (f?.json && !this.ready && !this.last) { this.last = f.json.stringValue; this.apply(true); } });
     try {
       const [{initializeApp}, F] = await Promise.all([import(this.SDK + 'app.js'), import(this.SDK + 'firestore.js')]);
       this.app = initializeApp(FIREBASE); this.F = F; this.db = F.getFirestore(this.app);
@@ -21,7 +33,8 @@ const CLOUD = {
         if (d.metadata.fromCache && !d.exists()) return;                              // 아직 서버에 닿지 않음
         const json = d.data()?.json || '';
         if (this.timer || this.busy || (this.ready && json === this.last)) return;     // 내가 고치는 중이거나 내가 쓴 것
-        this.last = json; this.apply(!this.ready); this.ready = true; fillGate();
+        const same = !OWNER.on && json === this.last;                                  // 먼저 읽어 둔 것과 같음
+        this.last = json; if (!same) this.apply(!this.ready); this.ready = true; fillGate();
       }, () => {});
       if (OWNER.flag) await this.session();
     } catch (e) { console.error(e); if (OWNER.flag) toast('서버에 연결하지 못했어요'); }
@@ -53,9 +66,13 @@ const CLOUD = {
         const have = new Set((C.posts[id] || []).map(p => p.id));
         (C.posts[id] ||= []).push(...old.posts[id].filter(p => p.auto && !have.has(p.id)));
       }
-      DB.write('studio', C);
+      DB.write('studio', C); this.warm();
     }
     refresh(quiet);
+  },
+  // 최근 사진은 채팅방을 열기 전에 미리 받아 둔다
+  warm() {
+    for (const a of subs()) for (const p of (C.posts[a.id] || []).filter(p => p.media && !p.gone && p.due <= Date.now()).sort((x, y) => y.due - x.due).slice(0, 6)) img(p.media.kind === 'image' ? p.media.id : p.media.poster);
   },
   json() {
     const {start, artists, added, posts, edits} = C, keep = {};
@@ -80,7 +97,7 @@ const CLOUD = {
       const json = make();
       if (new Blob([json]).size > 95e4) throw new Error('full');
       await F.setDoc(F.doc(this.db, 'app', 'studio'), {json, at: F.serverTimestamp()});
-      this.last = json; const old = this.files; this.files = files;
+      this.last = json; const old = this.files; this.files = C.files = files; DB.write('studio', C);
       for (const id of drop) for (let k = 0; k < old[id]; k++) F.deleteDoc(F.doc(this.db, 'files', `${id.slice(2)}_${k}`)).catch(() => {});
     } catch (e) { console.error(e); toast(e.message === 'full' ? '메시지가 너무 많아요. 기록에서 오래된 것을 지워 주세요' : '모두에게 보내지 못했어요. 연결을 확인하고 다시 해 주세요'); }
     this.busy = false;
@@ -98,10 +115,19 @@ const CLOUD = {
   want(id) {
     if (!this.on || !this.files[id]) return null;
     if (!this.wanted.has(id)) this.wanted.set(id, (async () => {
-      const parts = []; let t = '';
-      for (let k = 0; k < this.files[id]; k++) { const d = (await this.F.getDoc(this.F.doc(this.db, 'files', `${id.slice(2)}_${k}`))).data(); parts.push(d.d.toUint8Array()); t = d.t; }
-      await DB.put(new Blob(parts, {type: t}), id); refresh(true);
-    })().catch(e => { console.error(e); setTimeout(() => this.wanted.delete(id), 15000); throw e; }));
+      const n = this.files[id], parts = []; let t = '';
+      const part = async (k, left = 4) => {
+        try {
+          const d = await this.read(`files/${id.slice(2)}_${k}`); if (!d) throw new Error('gone');
+          parts[k] = Uint8Array.from(atob(d.d.bytesValue), c => c.charCodeAt(0)); t = d.t.stringValue;
+        } catch (e) {
+          if (!left || e.message === 'gone') throw e;
+          await new Promise(ok => setTimeout(ok, (5 - left) * 1000)); return part(k, left - 1);
+        }
+      };
+      for (let k = 0; k < n; k += 4) await Promise.all(Array.from({length: Math.min(4, n - k)}, (_, i) => part(k + i)));
+      const saved = DB.put(new Blob(parts, {type: t}), id); refresh(true); await saved.catch(() => {});      // 기기에 저장되기 전에 먼저 보여 준다
+    })().catch(e => { console.error(e); if (e.message !== 'gone') setTimeout(() => { this.wanted.delete(id); refresh(true); }, 15000); throw e; }));
     const p = this.wanted.get(id); p.catch(() => {}); return p;
   },
 
@@ -129,4 +155,5 @@ const CLOUD = {
     try { if (from != null) await step(from, -1); await step(to, 1); } catch (e) { console.error(e); }
   },
 };
+CLOUD.early = CLOUD.on ? CLOUD.read('app/studio').catch(() => null) : Promise.resolve(null);
 document.addEventListener('visibilitychange', () => { if (document.hidden && CLOUD.timer) CLOUD.push(); });

@@ -102,7 +102,7 @@ const waves = '<i>' + BARS.map(x => `<s style="height:${x}px"></s>`).join('') + 
 function mediaHtml(m) {
   const {kind, id, dur, poster} = m.media, url = kind === 'video' ? DB.url(id) : img(id), shape = m.media.w ? `style="aspect-ratio:${Math.max(.62, Math.min(1.8, m.media.w / m.media.h))}"` : '';
   if (!url && CLOUD.files[id] && CLOUD.on) {                 // 서버에서 받는 중. 동영상은 누를 때 받는다
-    if (kind === 'image') return `<div class="pic" ${shape}><i class="spin"></i></div>`;
+    if (kind === 'image') return `<div class="pic" ${shape}>${m.media.tiny ? `<img class="tiny" src="${m.media.tiny}" alt="">` : ''}<i class="spin"></i></div>`;
     if (kind === 'video') return `<button class="pic film" data-do="film:${id}" aria-label="동영상 재생">${img(poster) ? `<img src="${img(poster)}" alt="" ${shape}>` : `<b ${shape}></b>`}<span>${I.play}</span>${dur ? `<small>${secs(dur)}</small>` : ''}</button>`;
     return `<button class="bub voice" data-do="audio:${m.key}" aria-label="음성 메시지 재생"><span>${I.play}${waves}<small>${secs(dur || 0)}</small></span></button>`;
   }

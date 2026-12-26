@@ -214,11 +214,18 @@ async function shrink(file, size) {
     const s = document.createElement('canvas').getContext('2d'); s.drawImage(c, 0, 0, 8, 8);
     const d = s.getImageData(0, 0, 8, 8).data; let l = 0; for (let i = 0; i < 256; i += 4) l += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
     const png = file.type === 'image/png' && k === 1 && file.size < 4e5;
-    return {blob: file.type === 'image/gif' || png ? file : await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85)), w: c.width, h: c.height, tone: l / 64 > 150 ? 'dark' : 'light'};
+    return {blob: file.type === 'image/gif' || png ? file : await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8)), w: c.width, h: c.height, tiny: tiny(c), tone: l / 64 > 150 ? 'dark' : 'light'};
   } finally { URL.revokeObjectURL(u); }
 }
+// 사진을 받는 동안 먼저 보여 줄 아주 작은 그림(1KB 안쪽)
+function tiny(im) {
+  const k = 20 / Math.max(im.width, im.height), c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .6);
+}
 async function saveImage(file, size) {                     // 실패하면 알려 주고 null
-  try { const x = await shrink(file, size); return {id: await DB.put(x.blob), kind: 'image', w: x.w, h: x.h, tone: x.tone}; } catch { toast('이 사진은 저장할 수 없어요'); return null; }
+  try { const x = await shrink(file, size); return {id: await DB.put(x.blob), kind: 'image', w: x.w, h: x.h, tone: x.tone, tiny: x.tiny}; } catch { toast('이 사진은 저장할 수 없어요'); return null; }
 }
 // 동영상의 첫 장면. 아직 받지 않은 동영상 자리에 보인다
 async function poster(v) {
@@ -231,7 +238,7 @@ async function poster(v) {
   } catch { return null; }
 }
 async function saveMedia(file, known) {
-  if (file.type.startsWith('image/')) return saveImage(file, 1400);
+  if (file.type.startsWith('image/')) return saveImage(file, 1280);
   const kind = file.type.startsWith('video/') ? 'video' : 'audio';
   const max = CLOUD.on ? CLOUD.limit : 80e6;
   if (file.size > max) { toast(`${max / 1e6}MB보다 작은 파일만 보낼 수 있어요`); return null; }
@@ -463,11 +470,11 @@ addEventListener('storage', e => { if (!Object.values(DB.keys).includes(e.key)) 
   splash.hidden = false;
   try {
     loadState(); applySize();
-    await Promise.all([DB.open((JSON.stringify(S) + JSON.stringify(C)).match(/m:[a-z0-9]+/g) || []), first && new Promise(ok => setTimeout(ok, 1000))]);
+    await Promise.all([DB.open((JSON.stringify(S) + JSON.stringify(C)).match(/m:[a-z0-9]+/g) || []).then(() => { CLOUD.start(); }), first && new Promise(ok => setTimeout(ok, 1000))]);
     if (!DB.idb) toast('이 브라우저에서는 사진과 동영상이 새로고침하면 사라져요');
     tick(true);
     addEventListener('hashchange', route); route();
-    setInterval(() => tick(), 500); CLOUD.start();
+    setInterval(() => tick(), 500);
     addEventListener('visibilitychange', () => { if (!document.hidden) { beat = 0; tick(); } });
     splash.classList.add('off'); setTimeout(() => splash.hidden = true, 380);
   } catch (e) {

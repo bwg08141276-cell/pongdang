@@ -34,8 +34,8 @@ const DB = {
     } catch { this.idb = null; }
   },
   async put(blob, id = 'm:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)) {
-    if (this.idb) await this.tx('readwrite', s => s.put({id, blob}));
     this.files.set(id, URL.createObjectURL(blob));
+    if (this.idb) await this.tx('readwrite', s => s.put({id, blob}));
     return id;
   },
   url(id) { return this.files.get(id) || ''; },
