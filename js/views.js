@@ -2,7 +2,7 @@
 const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const I = {
   back: ic('<path d="M14.500 4.500L7 12l7.500 7.500"/>'), next: ic('<path d="M9 5l7 7-7 7"/>'), down: ic('<path d="M6 9.500l6 6 6-6"/>'), up: ic('<path d="M6 14.500l6-6 6 6"/>'), x: ic('<path d="M5 5l14 14M19 5L5 19"/>'),
-  search: ic('<circle cx="11" cy="11" r="7"/><path d="M16.200 16.200L21 21"/>'), more: ic('<circle cx="12" cy="6" r="1.300" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="1.300" fill="currentColor" stroke="none"/>'),
+  search: ic('<circle cx="11" cy="11" r="7"/><path d="M16.200 16.200L21 21"/>'), more: ic('<circle cx="12" cy="5.5" r="1.500" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.500" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.500" fill="currentColor" stroke="none"/>'),
   dots: ic('<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="12" cy="19" r="1.500"/></g>'),
   heart: ic('<path d="M12 21C5.500 16.200 2.500 12.700 2.500 8.800 2.500 5.700 4.800 3.500 7.500 3.500c1.900 0 3.600 1 4.500 2.700.9-1.700 2.600-2.700 4.500-2.700 2.700 0 5 2.200 5 5.300 0 3.900-3 7.400-9.500 12.200z" fill="currentColor" stroke="none"/>'),
   trash: ic('<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500V18a2.500 2.500 0 0 0 2.500 2.500h7A2.500 2.500 0 0 0 18 18V6.500M10 11v5M14 11v5"/>'),
