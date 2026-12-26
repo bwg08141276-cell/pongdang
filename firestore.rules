@@ -1,0 +1,58 @@
+rules_version = '2';
+
+// ===== 퐁당 보안 규칙 =====
+// 방문자: 아티스트 메시지 읽기, 답장 보내기, 투표하기만 가능. 다른 사람의 답장은 읽을 수 없다
+// 관리자(아래 UID 계정): 메시지 쓰기, 답장 읽기와 지우기
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null && request.auth.uid == "Y4mhAOAdFPd4CEyfYL6SxzLtKrj2";
+    }
+
+    match /app/studio {
+      allow get: if true;
+      allow write: if isAdmin();
+    }
+    match /app/owner {
+      allow get: if isAdmin();
+    }
+
+    match /files/{part} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if isAdmin();
+    }
+
+    match /rooms/{artist}/replies/{id} {
+      allow read: if isAdmin();
+      allow create: if artist.matches('^[a-z0-9]{1,30}$')
+        && request.resource.data.keys().hasOnly(['nick', 'text', 'quote', 'kind', 'at'])
+        && request.resource.data.keys().hasAll(['nick', 'text', 'quote', 'kind', 'at'])
+        && request.resource.data.nick is string && request.resource.data.nick.size() >= 1 && request.resource.data.nick.size() <= 10
+        && request.resource.data.text is string && request.resource.data.text.size() <= 200
+        && request.resource.data.quote is string && request.resource.data.quote.size() <= 100
+        && request.resource.data.kind in ['', 'image', 'video', 'audio']
+        && (request.resource.data.text.size() > 0 || request.resource.data.kind != '')
+        && request.resource.data.at == request.time;
+      allow update: if false;
+      // 답장 아이디는 보낸 기기와 관리자만 안다. 그래서 내 답장만 지울 수 있다
+      allow delete: if true;
+    }
+
+    // 한 번에 숫자 하나만, 1씩만 바꿀 수 있다
+    match /votes/{poll} {
+      function data() { return request.resource.data; }
+      function okKey() { return data().last is string && data().last.matches('^o[0-9]$'); }
+      allow get: if true;
+      allow list: if false;
+      allow create: if poll.matches('^[a-z0-9-]{1,40}$') && okKey()
+        && data().keys().hasOnly(['last', data().last]) && data()[data().last] == 1;
+      allow update: if okKey()
+        && data().diff(resource.data).affectedKeys().hasOnly(['last', data().last])
+        && data()[data().last] >= 0
+        && data()[data().last] - resource.data.get(data().last, 0) in [1, -1];
+      allow delete: if isAdmin();
+    }
+  }
+}
