@@ -48,17 +48,19 @@ const inRoom = a => open?.name === 'chat' && (!a || open.a.id === a.id);
 function enterRoom() {
   const a = open.a, r = room(a);
   const fresh = unreadList(a), back = !fresh.length && UI.pos[a.id];
-  r.hid = false; UI.mark = fresh[0]?.key || ''; UI.win = Math.max(20, back?.win || fresh.length + 8); r.read = r.n; r.items.forEach(x => delete x.un); save();
+  r.hid = false; UI.mark = fresh[0]?.key || ''; UI.win = Math.max(20, back?.win || fresh.length + 8); r.read = open.a.대본.length; r.items.forEach(x => delete x.un); save();
   UI.asArtist = false; UI.quote = ''; UI.voice.clear(); UI.hits = null;
   $('#text').value = r.draft; roomBar(); composer(); drawLog(true); drawHome();
   if (UI.jump) {                                          // 달력에서 고른 사진 자리로
     const all = timeline(a), i = all.findIndex(m => m.key === UI.jump), key = UI.jump; UI.jump = '';
     if (i >= 0) { UI.win = Math.max(UI.win, all.length - i + 6); drawLog(); $(`[data-key="${key}"]`, $('#log')).scrollIntoView({block: 'center'}); $('#toEnd').classList.remove('off'); }
   } else if (back) $('#log').scrollTop = $('#log').scrollHeight - back.up;
-  if (room(a).go && !timers[a.id]) play(a, 5000);
+  else if (UI.mark) {                                     // 안 읽은 것이 한 화면을 넘으면 첫 줄부터
+    const l = $('#log'), y = $('.mark', l)?.offsetTop - 100; if (y < l.scrollTop) { l.scrollTop = y; $('#toEnd').classList.remove('off'); }
+  }
 }
 function leaveRoom() {
-  if (inRoom() && $('#log')) { const l = $('#log'), r = room(open.a); UI.pos[open.a.id] = far(l) > 90 ? {win: UI.win, up: l.scrollHeight - l.scrollTop} : null; r.read = r.n; r.items.forEach(x => delete x.un); }
+  if (inRoom() && $('#log')) { const l = $('#log'), r = room(open.a); UI.pos[open.a.id] = far(l) > 90 ? {win: UI.win, up: l.scrollHeight - l.scrollTop} : null; r.read = open.a.대본.length; r.items.forEach(x => delete x.un); }
   UI.typing = ''; UI.hits = null; player.pause(); stopFans();
 }
 const far = l => l.scrollHeight - l.scrollTop - l.clientHeight;
@@ -101,45 +103,28 @@ function sendItem(m) {
     CLOUD.changed(true); deliver(a, p); drawLog(true); return true;
   }
   if (r.left < 1 || m.media) return false;
-  const x = {id: uid(), at: r.n, ts: stamp(a), by: 'me', ...m};
-  r.left--; r.items.push(x); r.go = true; CLOUD.reply(a, x);
+  const x = {id: uid(), t: Date.now(), ts: stamp(a), by: 'me', ...m};
+  r.left--; r.items.push(x); CLOUD.reply(a, x);
   if (!save()) toast('저장 공간이 부족해요');
   UI.win++; composer(); drawLog(true); popLast('x' + x.id); drawHome();
-  if (!timers[a.id]) play(a, 3000);
   return true;
 }
 
-/* ---------- 메시지 도착: 첫 답장을 보내면 대본이 이어지고, 그 뒤로는 시간이 지나면 온다 ---------- */
-const timers = {};
-function play(a, wait) {                                   // data.js 의 '조금 뒤' 메시지를 하나씩
-  const r = room(a);
-  while (a.대본[r.n] && editOf(a, 's' + r.n)?.gone) r.n++;
-  const m = a.대본[r.n];
-  stop(a);
-  if (!m || !r.sub) return;
-  timers[a.id] = setTimeout(() => {
-    if (pending(a).some(p => p.due < Date.now() + 6e4)) return play(a, 8000);      // 관리자가 보내는 중이면 끼어들지 않는다
-    typing(a, true);
-    timers[a.id] = setTimeout(() => {
-      r.at[r.n] = stamp(a); r.n++; arrived(a, 's' + (r.n - 1));
-      play(a, a.끝.includes(r.n) ? 9000 : 500);
-    }, 700 + Math.min(m.text.length, 24) * 55);
-  }, wait);
-}
-function stop(a) { clearTimeout(timers[a.id]); delete timers[a.id]; }
+/* ---------- 메시지 도착 ---------- */
 function typing(a, on) { if (on ? !S.set.typing || !inRoom(a) || UI.typing : UI.typing !== a.id) return; UI.typing = on ? a.id : ''; drawLog(); }
 function arrived(a, key, quiet) {
   const r = room(a);
   if (UI.typing === a.id) UI.typing = '';
   r.left = 3;
-  if (inRoom(a)) { UI.win++; r.read = r.n; r.items.forEach(x => delete x.un); save(); drawLog(); popLast(key); composer(); }
+  if (inRoom(a)) { UI.win++; r.read = a.대본.length; r.items.forEach(x => delete x.un); save(); drawLog(); popLast(key); composer(); }
   else { r.hid = false; save(); if (!UI.find) drawHome(); if (S.set.banner && !quiet) banner(a); }
 }
 
 // 관리자가 보낸 글, 예약, 인사: 때가 되면 채팅방에 넣는다
 function deliver(a, p, quiet) {
   const r = room(a);
-  r.items.push({id: p.id, post: true, at: r.n, ts: stamp(a, stampOf(new Date(p.due))), un: !inRoom(a)});
+  const at = r.items.findLastIndex(x => (x.t || ms(x.ts)) <= p.due) + 1, due = stampOf(new Date(p.due)), end = a.대본.at(-1)?.ts || '';
+  r.items.splice(at, 0, {id: p.id, post: true, t: p.due, ts: due < end ? end : due, un: !inRoom(a)});      // 늦게 받아도 보낸 시각 자리에
   arrived(a, 'x' + p.id, quiet);
 }
 let beat = 0;
@@ -276,7 +261,7 @@ const DO = {
   fav(id) { const r = room(artist(id)); r.fav = !r.fav; save(); drawHome(); if (open?.name === 'artist') fill(); toast(r.fav ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요'); },
   unsub(id) {
     const a = artist(id);
-    ask(`${a.이름}님 구독을 해지할까요?`, '채팅방과 내 답장도 함께 지워져요.', '해지', () => { stop(a); wipe(a); Object.assign(room(a), {sub: '', fav: false}); save(); drawHome(); fill(); toast('구독을 해지했어요'); });
+    ask(`${a.이름}님 구독을 해지할까요?`, '채팅방과 내 답장도 함께 지워져요.', '해지', () => { wipe(a); Object.assign(room(a), {sub: '', fav: false}); save(); drawHome(); fill(); toast('구독을 해지했어요'); });
   },
   artistMenu(id) { show(menuHtml([[`unsub:${id}`, 'out', '구독 해지', 'danger']]), 'dim'); },
 
@@ -296,7 +281,7 @@ const DO = {
       <div class="acts">${list.length > 1 ? btn('dayGo:-1', 'back', '이전 사진') : ''}<button data-do="jump:${m.key}">대화에서 보기</button>${list.length > 1 ? btn('dayGo:1', 'next', '다음 사진') : ''}</div>`, 'viewer');
   },
   jump(key) { UI.jump = key; const to = `#chat-${open.a.id}`; trail.at(-2) === to ? history.back() : go(to.slice(1)); },
-  again() { const a = open.a; ask('처음부터 다시 볼까요?', '내 답장과 투표가 지워지고, 메시지가 다시 도착해요.', '다시 보기', () => { wipe(a); tick(true); enterRoom(); }); },
+  again() { const a = open.a; ask('처음부터 다시 볼까요?', '내 답장과 투표가 지워지고, 처음 들어온 화면으로 돌아가요.', '다시 보기', () => { wipe(a); tick(true); enterRoom(); }); },
   leave() { const a = open.a; ask('채팅방을 나갈까요?', '대화와 내 답장이 지워져요. 구독은 그대로예요.', '나가기', () => { wipe(a, true); go('chats'); }); },
   find() { UI.hits = UI.hits ? null : []; roomBar(); if (UI.hits) $('#find').focus(); else $('#log .hit')?.classList.remove('hit'); },
   hit(d) { if (UI.hits.length) hit(+d); },
@@ -354,10 +339,10 @@ const DO = {
   toggle(k) { S.set[k] = !S.set[k]; save(); $(`[data-do="toggle:${k}"]`).setAttribute('aria-checked', S.set[k]); },
   size(i) { S.set.size = +i; save(); applySize(); fill(); },
   back2(id) { room(open.a).bg = id; save(); fill(); },
-  reset() { ask('모두 초기화할까요?', `이름, 친구, 대화, 설정${OWNER.on && !CLOUD.on ? '과 관리자 화면에서 만든 내용' : ''}이 전부 지워져요.`, '초기화', () => { ARTISTS.forEach(stop); DB.clear(); loadState(); if (CLOUD.ready) CLOUD.apply(true); UI.pos = {}; applySize(); trail = []; tab = 'chats'; if (location.hash === '#chats') route(); else go('chats'); }); },
+  reset() { ask('모두 초기화할까요?', `이름, 친구, 대화, 설정${OWNER.on && !CLOUD.on ? '과 관리자 화면에서 만든 내용' : ''}이 전부 지워져요.`, '초기화', () => { DB.clear(); loadState(); if (CLOUD.ready) CLOUD.apply(true); UI.pos = {}; applySize(); trail = []; tab = 'chats'; if (location.hash === '#chats') route(); else go('chats'); }); },
 };
 installAdmin(DO);
-function wipe(a, hid = false) { stop(a); delete UI.pos[a.id]; const r = room(a); Object.assign(r, freshRoom(a), {hid, bg: r.bg, since: hid ? Date.now() : 0}); if (hid) r.read = r.n; save(); }
+function wipe(a, hid = false) { delete UI.pos[a.id]; const r = room(a); Object.assign(r, freshRoom(a), {hid, bg: r.bg, since: hid ? Date.now() : 0}); if (hid) r.read = a.대본.length; save(); }
 function drawPoll(cls) {
   const p = UI.poll; p.m = timeline(p.a).find(m => m.key === p.key);
   const html = pollHtml(p.a, p.m, p.pick === null ? undefined : p.pick);

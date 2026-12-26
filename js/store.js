@@ -21,9 +21,9 @@ const daysSince = ymd => Math.max(1, Math.round((toDate(now().slice(0, 10)) - to
 /* ---------- data.js 의 대화 해석 ---------- */
 const readPoll = lines => lines.map(o => { const x = o.trim().match(/^(.*\S)\s+(\d+)%?$/); return x ? [x[1], +x[2]] : [o.trim(), 0]; }).filter(o => o[0]);
 function parseTalk(src) {
-  let day = '2026-01-01', fresh = null; const list = [], ends = [];
+  let day = '2026-01-01', fresh = null; const list = [];
   for (const l of (src || '').split('\n').map(x => x.trim()).filter(Boolean)) {
-    if (l.startsWith('===')) { if (l.includes('새 메시지')) fresh = list.length; else ends.push(list.length); continue; }
+    if (l.startsWith('===')) { if (l.includes('새 메시지')) fresh = list.length; continue; }
     if (l[0] === '#') { day = l.match(/\d+/g).slice(0, 3).map(pad).join('-'); continue; }
     const [, t, line] = l.match(/^(\d+:\d+)\s+(.*)$/) || [, '00:00', l], body = line.replace(/ \/\/ /g, '\n');
     const m = {ts: `${day} ${t.padStart(5, '0')}`, text: body}, k = body.match(/^\[(사진|음성|답장|투표)\s*(.*?)\]\s*([^]*)$/);
@@ -36,11 +36,11 @@ function parseTalk(src) {
     }
     list.push(m);
   }
-  return {list, ends, fresh};
+  return {list, fresh};
 }
 for (const a of BASE) {
   const t = parseTalk(a.대화);
-  a.대본 = t.list; a.끝 = t.ends; a.처음 = t.ends[0] ?? t.list.length; a.새 = t.fresh ?? a.처음;
+  a.대본 = t.list; a.새 = t.fresh ?? t.list.length;
   a.옛글 = parseTalk(a.이전).list;
 }
 
@@ -60,8 +60,7 @@ function loadState() {
   buildArtists();
   for (const a of ARTISTS) {                                 // 대본이 바뀐 판이면 옛 자리에 묶인 기록을 비운다. 내 답장은 남는다
     const r = S.rooms[a.id]; if (!a.판 || !r || r.판 === a.판) continue;
-    Object.assign(r, {판: a.판, n: a.대본.length, read: a.대본.length, at: {}, gone: r.gone?.filter(k => k[0] === 'x') || [], votes: Object.fromEntries(Object.entries(r.votes || {}).filter(([k]) => k[0] === 'x'))});
-    r.items.forEach(x => x.at = r.n);
+    Object.assign(r, {판: a.판, read: a.대본.length, gone: r.gone?.filter(k => k[0] === 'x') || [], votes: Object.fromEntries(Object.entries(r.votes || {}).filter(([k]) => k[0] === 'x'))});
     if (!CLOUD.on) { delete C.edits[a.id]; DB.write('studio', C); }
     save();
   }
@@ -69,9 +68,9 @@ function loadState() {
 const save = () => DB.write('fan', S), saveC = () => { CLOUD.changed(); return DB.write('studio', C); };
 // data.js 의 사람 위에 관리자가 고친 값을 덮어쓴다
 function buildArtists() {
-  const blank = {직업: '', 소속: '', 소개: '', 사진: '', 배경: '', 방배경: 'plain', 성격: '', 말투: '', 인사: [], 말걸기: {횟수: 0, 말: ''}, 대본: [], 끝: [], 처음: 0, 새: 0, 옛글: []};
+  const blank = {직업: '', 소속: '', 소개: '', 사진: '', 배경: '', 방배경: 'plain', 성격: '', 말투: '', 인사: [], 말걸기: {횟수: 0, 말: ''}, 대본: [], 새: 0, 옛글: []};
   const list = [...BASE, ...C.added].map(b => ({...blank, ...b, ...C.artists[b.id]})).filter(a => !a.지움)
-    .map(a => a.대본숨김 ? {...a, 대본: [], 옛글: [], 끝: [], 처음: 0, 새: 0} : a);
+    .map(a => a.대본숨김 ? {...a, 대본: [], 옛글: [], 새: 0} : a);
   ARTISTS.splice(0, ARTISTS.length, ...list);
 }
 const artist = id => ARTISTS.find(a => a.id === id);
@@ -80,30 +79,27 @@ const postsOf = id => C.posts[id] ||= [];
 const editOf = (a, key) => C.edits[a.id]?.[key];
 
 /* 채팅방 하나의 기록
-   n: 도착한 대본 수, read: 읽은 대본 수, at: 대본이 실제로 도착한 시각, left: 남은 답장,
-   go: 첫 답장을 보냈는가. 그때부터 대본의 '조금 뒤' 메시지가 온다. 관리자가 보낸 글은 답장과 상관없이 온다
+   read: 읽은 대본 수, left: 남은 답장,
    items: 내 답장(by me)과 관리자가 보낸 글(post), gone: 내 화면에서 지운 것, since: 이 시각 뒤에 온 글만 받는다 */
-const freshRoom = a => ({n: a.처음, go: false, read: a.새, at: {}, left: 3, items: [], votes: {}, gone: [], draft: '', since: 0});
-const room = a => { const r = S.rooms[a.id] ||= {...freshRoom(a), 판: a.판, bg: a.방배경, sub: a.구독일 || '', fav: !!a.즐겨찾기}; r.at ||= {}; r.gone ||= []; if (r.sub && r.sub < a.구독일) r.sub = a.구독일; return r; };
+const freshRoom = a => ({read: a.새, left: 3, items: [], votes: {}, gone: [], draft: '', since: 0});
+const room = a => { const r = S.rooms[a.id] ||= {...freshRoom(a), 판: a.판, bg: a.방배경, sub: a.구독일 || '', fav: !!a.즐겨찾기}; r.gone ||= []; if (r.sub && r.sub < a.구독일) r.sub = a.구독일; return r; };
 const subs = () => ARTISTS.filter(a => room(a).sub);
 const recos = () => ARTISTS.filter(a => !room(a).sub);
 const unreadList = a => { const r = room(a); return timeline(a).filter(m => m.by === 'ar' && (m.i != null ? m.i >= r.read : m.un)); };
 const unread = a => room(a).sub && !room(a).hid ? unreadList(a).length : 0;
 const unreadAll = () => subs().reduce((n, a) => n + unread(a), 0);
 
-// 지난 대화 + 대본 + 관리자가 보낸 글 + 내 답장을 도착한 순서로 합친다
+// 지난 대화 + 대본, 그 뒤에 관리자가 보낸 글과 내 답장을 시각 순서로
 function timeline(a, all) {
-  const r = room(a), N = Math.min(r.n, a.대본.length), out = []; let i = 0;
+  const r = room(a), out = [];
   const add = m => { const e = editOf(a, m.key); if (e?.gone || (!all && r.gone.includes(m.key))) return; if (e) m = {...m, ...e}; if (m.poll?.dur) m.poll = {...m.poll, end: ms(m.ts) + m.poll.dur * 6e4}; out.push(m); };
-  const script = () => { add({...a.대본[i], ts: r.at[i] || a.대본[i].ts, by: 'ar', key: 's' + i, i}); i++; };
   a.옛글.forEach((m, k) => add({...m, by: 'ar', key: 'p' + k}));
+  a.대본.forEach((m, i) => add({...m, by: 'ar', key: 's' + i, i}));
   for (const x of r.items) {
-    while (i < Math.min(x.at, N)) script();
     if (!x.post) { add({...x, key: 'x' + x.id}); continue; }
     const p = postsOf(a.id).find(p => p.id === x.id);
     if (p && !p.gone) add({...p, ts: x.ts, un: x.un, by: 'ar', post: true, key: 'x' + x.id});
   }
-  while (i < N) script();
   return out;
 }
 const lastOf = a => timeline(a).at(-1);

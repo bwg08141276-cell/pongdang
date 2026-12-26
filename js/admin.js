@@ -44,11 +44,10 @@ const STUDIO = {
       ${CLOUD.on && list.length >= UI.fansMax ? '<button class="soft" data-do="moreFans">이전 답장 더 보기</button>' : ''}`;
   },
   log(a) {
-    const wait = pending(a), list = timeline(a, true).filter(m => m.by === 'ar').reverse(), rest = room(a).sub ? a.대본.slice(room(a).n).map((m, k) => ({...m, key: 's' + (room(a).n + k)})).filter(m => !editOf(a, m.key)?.gone) : [];
+    const wait = pending(a), list = timeline(a, true).filter(m => m.by === 'ar').reverse();
     const row = (key, when, m) => `<button class="entry" data-do="editMsg:${key}"><time>${when}</time><span>${m.quote ? `<small>답장 · ${esc(m.quote)}</small>` : ''}${esc(m.poll ? `[투표] ${m.poll.ask}` : [m.media && `[${KINDS[m.media.kind]}]`, m.voice && '[음성 메시지]', editOf(a, key)?.text ?? m.text].filter(Boolean).join(' '))}</span>${I.next}</button>`;
     const short = ts => `${ts.slice(5, 10).replace('-', '/')}<br>${ts.slice(11)}`;
     return `${wait.length ? `<h2>예약됨 ${wait.length}</h2>${wait.map(p => row('x' + p.id, short(stampOf(new Date(p.due))), p)).join('')}` : ''}
-      ${rest.length ? `<h2>첫 답장 뒤에 이어서 올 메시지 ${rest.length}</h2>${rest.map(m => row(m.key, '대기', m)).join('')}` : ''}
       <h2>보낸 메시지 ${list.length}</h2>${list.map(m => row(m.key, short(m.ts), m)).join('') || empty('보낸 메시지가 없어요')}`;
   },
   auto(a) {
@@ -170,8 +169,8 @@ function installAdmin(DO) {
     gAdd() { change({인사: [...open.a.인사, {id: uid(), 시각: '12:00', 요일: [0, 1, 2, 3, 4, 5, 6], 말: '', since: Date.now()}]}); redo(); },
     talks(n) { change({말걸기: {...open.a.말걸기, 횟수: +n, since: Date.now()}}); redo(); },
     copyPrompt() { copyText(AI.prompt(open.a)); },
-    script() { stop(open.a); change({대본숨김: !open.a.대본숨김}); redo(); drawHome(); },
-    delArtist() { const a = open.a; ask(`${a.이름}을 지울까요?`.replace(/(.)을 /, (_, c) => c + ((c.charCodeAt() - 0xAC00) % 28 ? '을 ' : '를 ')), '앱 전체에서 사라져요. 관리자 화면에서 되돌릴 수 있어요.', '지우기', () => { stop(a); setArtist(a.id, {지움: true}); drawHome(); go('admin'); }); },
+    script() { change({대본숨김: !open.a.대본숨김}); redo(); drawHome(); },
+    delArtist() { const a = open.a; ask(`${a.이름}을 지울까요?`.replace(/(.)을 /, (_, c) => c + ((c.charCodeAt() - 0xAC00) % 28 ? '을 ' : '를 ')), '앱 전체에서 사라져요. 관리자 화면에서 되돌릴 수 있어요.', '지우기', () => { setArtist(a.id, {지움: true}); drawHome(); go('admin'); }); },
   });
 }
 const addLines = lines => { const d = draftOf(open.a.id); d.list = [...d.list.filter(filled), ...lines.map(text => ({text}))]; if (!d.list.length) d.list.push({text: ''}); saveC(); };
