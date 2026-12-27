@@ -49,7 +49,7 @@ for (const a of BASE) {
 const newS = () => ({nick: '', mood: '', photo: '', rooms: {}, set: {banner: true, typing: true, size: 1}, notice: 0});
 const newC = () => ({start: Date.now(), artists: {}, added: [], posts: {}, drafts: {}, edits: {}});
 let S = newS(), C = newC();
-const ARTISTS = [];
+const ARTISTS = []; let nextOpen = Infinity;                 // 다음 채팅방이 열리는 시각
 function loadState() {
   const s = DB.read('fan'), c = DB.read('studio');
   S = newS();
@@ -69,7 +69,9 @@ const save = () => DB.write('fan', S), saveC = () => { CLOUD.changed(); return D
 // data.js 의 사람 위에 관리자가 고친 값을 덮어쓴다
 function buildArtists() {
   const blank = {직업: '', 소속: '', 소개: '', 사진: '', 배경: '', 방배경: 'plain', 성격: '', 말투: '', 인사: [], 말걸기: {횟수: 0, 말: ''}, 대본: [], 새: 0, 옛글: []};
+  nextOpen = Infinity;
   const list = [...BASE, ...C.added].map(b => ({...blank, ...b, ...C.artists[b.id]})).filter(a => !a.지움)
+    .filter(a => { const wait = openOf(a) > Date.now(); if (wait) nextOpen = Math.min(nextOpen, openOf(a)); return !wait || OWNER.on; })
     .map(a => a.대본숨김 ? {...a, 대본: [], 옛글: [], 새: 0} : a);
   ARTISTS.splice(0, ARTISTS.length, ...list);
 }
@@ -119,9 +121,9 @@ const level = () => {
 /* ---------- 아티스트가 먼저 보내는 글 만들기 ---------- */
 // 최근 사흘 안에 보냈어야 할 인사와 말 걸기를 글로 만든다. 앱을 꺼 둔 사이의 것도 다음에 열 때 도착한다
 function makeAutos(a, t) {
-  const posts = postsOf(a.id), old = new Set(posts.map(p => p.id)), from = Math.max(C.start, room(a).since || 0); let made = false;
+  const posts = postsOf(a.id), old = new Set(posts.map(p => p.id)), since = room(a).since || 0; let made = false;
   for (const g of autosOf(a, t)) {
-    if (g[0].due > t || g[0].due <= from || old.has(g[0].id)) continue;
+    if (g[0].due > t || g[0].due <= (g[0].id === 'open-0' ? since : Math.max(C.start, since)) || old.has(g[0].id)) continue;
     posts.push(...g.filter(p => !old.has(p.id))); made = true;
   }
   return made;

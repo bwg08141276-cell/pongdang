@@ -10,7 +10,7 @@
    열쇠는 처음 켜질 때 스스로 만들어 안에 보관하므로 따로 적어 넣을 비밀 값이 없다.
    신청한 사람의 이름은 저장하지 않는다. 휴대폰 회사가 준 알림 주소만 저장한다. */
 import {DurableObject} from 'cloudflare:workers';
-import {BASE, SITE, autosOf, briefOf} from './app.gen.js';
+import {BASE, SITE, autosOf, briefOf, openOf} from './app.gen.js';
 
 const ORIGIN = new URL(SITE).origin;
 const PUSH_HOST = /^([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/;
@@ -105,10 +105,11 @@ export class Bell extends DurableObject {
     for (const base of [...BASE, ...(c.added || [])]) {
       const a = {...base, ...c.artists?.[base.id]}, mine = c.posts?.[a.id] || [], have = new Set(mine.map(p => p.id));
       if (a.지움) continue;
+      const pre = a.id === BASE[0].id ? '' : a.id + '.';                                    // 인사 아이디는 사람마다 같을 수 있다
       const autos = autosOf(a, t).filter(g => g[0].due > (c.start || 0) && !have.has(g[0].id)).flat().filter(p => !have.has(p.id));
       for (const p of [...mine, ...autos]) {
         const m = {...p, ...c.edits?.[a.id]?.['x' + p.id]};
-        if (!m.gone) out.push({id: p.id, due: p.due, room: a.id, name: a.이름, face: /^[\w-]+$/.test(a.사진 || '') ? a.사진 : '', text: briefOf(m)});
+        if (!m.gone && p.due >= openOf(a)) out.push({id: pre + p.id, due: p.due, room: a.id, name: a.이름, face: /^[\w-]+$/.test(a.사진 || '') ? a.사진 : '', text: briefOf(m)});
       }
     }
     return out.sort((x, y) => x.due - y.due);

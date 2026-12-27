@@ -14,12 +14,14 @@ const callAs = (s, name) => {
 // 목록과 알림에 보이는 한 줄. 이름은 아직 {이름} 그대로
 const briefOf = m => m.poll ? `[투표] ${m.poll.ask}` : m.media ? {image: '사진을', video: '동영상을', audio: '음성 메시지를'}[m.media.kind] + ' 보냈습니다.' : m.voice ? '음성 메시지를 보냈습니다.' : m.text || '';
 
-/* 인사와 말 걸기: 이틀 전부터 내일까지의 것. 정해진 시각은 한국 시각이고, 누가 계산해도 결과가 같다 */
+const openOf = a => a.오픈 ? Date.parse(a.오픈.replace(' ', 'T') + ':00+09:00') : 0;                // 채팅방이 열리는 시각
+/* 인사와 말 걸기, 문을 여는 첫말: 이틀 전부터 내일까지의 것. 정해진 시각은 한국 시각이고, 누가 계산해도 결과가 같다 */
 function autosOf(a, t) {
-  const out = [], two = n => String(n).padStart(2, '0');
+  const out = [], two = n => String(n).padStart(2, '0'), open = openOf(a);
   const put = (id, due, since, lines, seed) => {
-    if (due > (since || 0) && lines.length) out.push(lines[hash(seed) % lines.length].split(' / ').map((text, k) => ({id: `${id}-${k}`, due: due + k * 2500, text: text.trim(), auto: true})));
+    if (due >= open && due > (since || 0) && lines.length) out.push(lines[hash(seed) % lines.length].split(' / ').map((text, k) => ({id: `${id}-${k}`, due: due + k * 2500, text: text.trim(), auto: true})));
   };
+  if (open && a.첫말) put('open', open, 0, [a.첫말], '');
   for (let d = -2; d <= 1; d++) {
     const day = new Date(t + 9 * 36e5 + d * 864e5), ymd = day.toISOString().slice(0, 10), at = hm => Date.parse(`${ymd}T${hm}:00+09:00`);
     for (const g of a.인사 || []) if (!g.꺼짐 && g.요일.includes(day.getUTCDay())) put(`g-${g.id}-${ymd}`, at(g.시각), g.since, linesOf(g.말), ymd + a.id + g.id);

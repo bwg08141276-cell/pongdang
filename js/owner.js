@@ -4,5 +4,5 @@ const OWNER = {
   key: 'pongdang-owner',
   get flag() { try { return localStorage.getItem(this.key) === 'yes'; } catch { return false; } },
   get on() { return !FIREBASE || this.flag; },                                         // 미리보기에서는 누구나
-  set(on) { try { on ? localStorage.setItem(this.key, 'yes') : localStorage.removeItem(this.key); } catch {} },
+  set(on) { try { on ? localStorage.setItem(this.key, 'yes') : localStorage.removeItem(this.key); } catch {} buildArtists(); },      // 아직 안 열린 채팅방은 관리자만 본다
 };

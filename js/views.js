@@ -174,7 +174,7 @@ const PAGES = {
     return {cls: 'artistPage', style: `background-image:linear-gradient(#0003,#0009)${img(a.배경) ? `,url("${img(a.배경)}")` : ''}`, html: `
       <header class="bar">${btn('back', 'x', '닫기')}<h1></h1><span>${r.sub ? btn(`fav:${a.id}`, 'star', '즐겨찾기', r.fav ? 'on' : '') + btn(`artistMenu:${a.id}`, 'more', '메뉴') : ''}</span></header>
       <div class="who"><button data-do="view:${a.사진}" ${img(a.사진) ? '' : 'disabled'} aria-label="프로필 사진 크게 보기">${face(a, 'big')}</button>
-        <h2>${badge}${esc(a.이름)}</h2><p>${esc(a.소개)}</p><span class="org">${esc([a.소속 || a.직업, a.이름].join(' · '))}</span></div>
+        <h2>${badge}${esc(a.이름)}</h2>${a.소개 ? `<p>${esc(a.소개)}</p>` : ''}<span class="org">${esc([a.소속 || a.직업, a.이름].join(' · '))}</span></div>
       <button class="dock" data-do="${r.sub ? 'talk' : 'add'}:${a.id}">${r.sub ? '채팅하기' : 'pongdang 친구추가'}</button>`};
   },
   cal(a) {

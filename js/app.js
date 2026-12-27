@@ -130,6 +130,7 @@ function deliver(a, p, quiet) {
 let beat = 0;
 function tick(quiet) {
   const t = Date.now(); let any = false;
+  if (t >= nextOpen) { buildArtists(); beat = 0; any = true; }
   for (const a of subs()) {
     if (beat % 40 === 0 && makeAutos(a, t)) saveC();
     const r = room(a), got = new Set(r.items.map(x => x.id)), wait = postsOf(a.id).filter(p => !p.gone && !got.has(p.id) && p.due > (r.since || 0)).sort((x, y) => x.due - y.due);
