@@ -391,12 +391,13 @@ app.addEventListener('input', e => {
   if (t.id === 'q') { UI.q = t.value.trim(); $('#tabBody').innerHTML = TABS[tab].body(UI.q); }
   if (t.id === 'find') search(t.value);
   if (t.id === 'text') typed();
+  if (/^(meNick|meSetText|roomSetText)$/.test(t.id) && $('#callHint')) $('#callHint').textContent = hintText(t.value, $('#callHint').dataset.base);
 });
 app.addEventListener('change', async e => {
   if (e.target.dataset.a) return adminInput(e.target);
   const f = e.target.files?.[0]; if (!f) return;
   const id = e.target.id; e.target.disabled = true;
-  if (id === 'mePhoto') { const m = await saveImage(f, 480); if (m) { const v = [$('#meNick')?.value, $('#meMood')?.value]; S.photo = m.id; save(); fill(); if ($('#meNick')) { $('#meNick').value = v[0]; $('#meMood').value = v[1]; } drawHome(); } }
+  if (id === 'mePhoto') { const m = await saveImage(f, 480); if (m) { const v = [$('#meNick')?.value, $('#meMood')?.value]; S.photo = m.id; save(); fill(); if ($('#meNick')) { $('#meNick').value = v[0]; $('#meMood').value = v[1]; $('#callHint').textContent = hintText(v[0]); } drawHome(); } }
   else if (id === 'meCover') { const m = await saveImage(f, 1280); if (m) { S.cover = m.id; save(); fill(); } }
   else if (id === 'backPhoto') { const m = await saveImage(f, 1600); if (m) { Object.assign(room(open.a), {mine: m.id, mineTone: m.tone, bg: 'mine'}); save(); fill(); } }
   else if (id === 'sendMedia' || id === 'sendAudio') { closeLayer(); const m = await saveMedia(f); if (m && inRoom()) { toast(''); sendItem({media: m}); } }

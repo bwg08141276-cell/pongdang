@@ -150,9 +150,12 @@ const EMOJI = '😀 😆 😂 🥹 😊 😍 🥰 😘 😎 🤔 😴 😭 😢 
 const bar = (title, right = '') => `<header class="bar">${btn('back', 'back', '뒤로')}<h1>${title}</h1><span>${right}</span></header>`;
 const accordion = list => list.map(([t, d, sub]) => `<details><summary><span>${sub ? `<small>${sub}</small>` : ''}${t}</span>${I.down}</summary><p>${d}</p></details>`).join('');
 const toggle = (key, t, d) => `<button class="set" role="switch" aria-checked="${S.set[key]}" data-do="toggle:${key}"><span>${t}<small>${d}</small></span><i class="switch"></i></button>`;
+// 적는 대로 어떻게 불리는지 보여 준다. 비어 있으면 예시 이름으로
+const NICK_TIP = '성은 빼고 적어 주세요', hintText = (name, base = '서연') => `“${callAs('{이름아}', name.trim() || base)}, 오늘 뭐 했어?”`;
+const hintHtml = (name, base) => `<p class="callHint"><small>이렇게 불려요</small><span id="callHint" data-base="${esc(base || '서연')}">${esc(hintText(name, base))}</span></p>`;
 const meForm = label => `<form id="meForm">
     <label class="shot">${myFace('big')}<span>${S.photo ? '사진 바꾸기' : '사진 넣기'}</span><input type="file" id="mePhoto" accept="image/*"></label>
-    <label class="field">불릴 이름<input id="meNick" maxlength="10" autocomplete="off" placeholder="10자까지" value="${esc(S.nick)}"></label>
+    <label class="field">불릴 이름<input id="meNick" maxlength="10" autocomplete="off" placeholder="${NICK_TIP}" value="${esc(S.nick)}"></label>${hintHtml(S.nick)}
     <label class="field">상태 메시지<input id="meMood" maxlength="20" autocomplete="off" placeholder="20자까지" value="${esc(S.mood)}"></label>
     <button class="cta">${label}</button></form>`;
 
@@ -165,7 +168,7 @@ const pick2 = (id, label, n, on) => `<label class="field">${label}<select id="${
 const meSetHtml = k => {
   const [t, d, max] = {nick: ['닉네임', '아티스트의 메시지에서 이 이름으로 불려요. 채팅방에서 애칭을 따로 정했다면 그 방에서는 애칭으로 불려요.', 10], mood: ['상태 메시지', '내 프로필에 보여요.', 20], birth: ['생일', '이 기기에만 저장되고 나에게만 보여요.']}[k], [m, day] = S.birth.split('-');
   return `<form id="meSetForm" class="sheet" data-k="${k}"><h2>${t}</h2><p>${d}</p>${k === 'birth' ? `<div class="pair2">${pick2('birthM', '월', 12, m)}${pick2('birthD', '일', 31, day)}</div>${S.birth ? '<button type="button" class="soft" data-do="meClear:birth">생일 지우기</button>' : ''}`
-    : `<label class="field">${t}<input id="meSetText" maxlength="${max}" autocomplete="off" enterkeyhint="done" placeholder="${max}자까지" value="${esc(S[k])}"></label>`}<button class="cta">저장</button></form>`;
+    : `<label class="field">${t}<input id="meSetText" maxlength="${max}" autocomplete="off" enterkeyhint="done" placeholder="${k === 'nick' ? NICK_TIP : `${max}자까지`}" value="${esc(S[k])}"></label>${k === 'nick' ? hintHtml(S.nick) : ''}`}<button class="cta">저장</button></form>`;
 };
 
 const PAGES = {
@@ -272,7 +275,7 @@ const drawerHtml = a => {
 };
 const roomSetHtml = (a, k) => {
   const r = room(a), [t, d, ph] = {name: ['채팅방 이름', '채팅방 위쪽과 목록에 보여요. 나에게만 보여요.', a.이름], nick: ['애칭 설정', `${esc(a.이름)}의 메시지에서 이 애칭으로 불려요.`, S.nick]}[k];
-  return `<form id="roomSetForm" class="sheet" data-k="${k}"><h2>${t}</h2><p>${d}</p><label class="field">${k === 'name' ? '이름' : '애칭'}<input id="roomSetText" maxlength="${k === 'name' ? 14 : 10}" autocomplete="off" enterkeyhint="done" placeholder="${esc(ph)}" value="${esc(r[k] || '')}"></label>
+  return `<form id="roomSetForm" class="sheet" data-k="${k}"><h2>${t}</h2><p>${d}</p><label class="field">${k === 'name' ? '이름' : '애칭'}<input id="roomSetText" maxlength="${k === 'name' ? 14 : 10}" autocomplete="off" enterkeyhint="done" placeholder="${esc(ph)}" value="${esc(r[k] || '')}"></label>${k === 'nick' ? hintHtml(r.nick || '', S.nick) : ''}
     <p class="fine">비워 두면 “${esc(ph)}”${k === 'name' ? '으로 보여요' : '(으)로 불려요'}</p><button class="cta">저장</button></form>`;
 };
 const menuHtml = list => `<div class="sheet menu">${list.filter(Boolean).map(([act, icon, t, cls = '']) => `<button class="item ${cls}" data-do="${act}">${I[icon]}<span>${t}</span></button>`).join('')}</div>`;

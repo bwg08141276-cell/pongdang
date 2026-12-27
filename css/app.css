@@ -387,6 +387,9 @@ label:has(input[type=file]:focus-visible){outline:2px solid var(--pt);border-rad
 .field select{display:block;width:100%;height:44px;border:0;border-bottom:1px solid #d9d9df;border-radius:0;background:none;font:400 17px/1.4 inherit;font-family:inherit;color:var(--ink);outline:0}
 #meSetForm>.soft{margin:-6px 0 18px}
 
+.callHint{margin:-10px 0 22px!important;font-size:14px;color:var(--ink)!important}.callHint small{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+.callHint span{display:inline-block;padding:8px 13px;border-radius:4px 18px 18px 18px;background:var(--pt-soft);line-height:1.42}
+
 /* ---------- 관리자 ---------- */
 .desk .friend svg{width:17px;height:17px;color:var(--pt)}
 .desk .friend .none svg{width:62%;height:62%;color:#fff}
