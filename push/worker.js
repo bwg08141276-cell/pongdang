@@ -82,7 +82,7 @@ export class Bell extends DurableObject {
     this.sql.exec('INSERT INTO subs (endpoint) VALUES (?)', endpoint);
     return {ok: await this.send(endpoint), first: true};                                    // 잘 도착하는지 바로 한 번 보내 본다
   }
-  async status() { return {now: Date.now(), devices: this.sql.exec('SELECT COUNT(*) AS c FROM subs').one().c ? 'yes' : 'none', waves: this.get('waves') || [], results: this.get('results') || []}; }
+  async status() { return {now: Date.now(), devices: this.sql.exec('SELECT COUNT(*) AS c FROM subs').one().c ? 'yes' : 'none', waves: this.get('waves') || [], results: this.get('results') || [], next: await this.ctx.storage.getAlarm(), rooms: BASE.map(a => ({id: a.id, open: openOf(a) <= Date.now()}))}; }
   // 결과는 휴대폰 회사와 응답 번호만 남긴다
   note(host, status, why = '') { this.set('results', [...this.get('results') || [], {t: Date.now(), host, status, why: String(why).slice(0, 120)}].slice(-12)); }
   async remove(endpoint) { this.sql.exec('DELETE FROM subs WHERE endpoint = ?', endpoint); return {ok: true}; }
