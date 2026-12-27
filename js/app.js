@@ -334,7 +334,7 @@ const DO = {
     DO.vt = setInterval(() => k < bars.length && bars[k].isConnected ? bars[k++].classList.add('on') : clearInterval(DO.vt), 400);
   },
 
-  poll(key) { player.pause(); UI.poll = {a: open.a, key}; drawPoll('up'); if (UI.poll.m.post) CLOUD.count(UI.poll.m.id); },
+  poll(key) { player.pause(); UI.poll = {a: open.a, key}; drawPoll('up'); if (UI.poll.m.post && !UI.poll.m.poll.opts.some(o => o[1] > 0)) CLOUD.watchPoll(UI.poll.m.id); },
   pickOpt(k) { UI.poll.pick = +k; drawPoll(); $(`[data-do="pickOpt:${k}"]`)?.focus(); },
   vote() { const p = UI.poll, r = room(p.a); if (pollState(p.m.poll, null).closed) return drawPoll(); const was = r.votes[p.key]; r.votes[p.key] = p.pick ?? was; delete p.pick; if (p.m.post) CLOUD.vote(p.m.id, was, r.votes[p.key]); save(); drawPoll(); drawLog(); },
   revote() { UI.poll.pick = room(UI.poll.a).votes[UI.poll.key] ?? null; drawPoll(); },
@@ -357,6 +357,13 @@ function drawPoll(cls) {
   const p = UI.poll; p.m = timeline(p.a).find(m => m.key === p.key);
   const html = pollHtml(p.a, p.m, p.pick === null ? undefined : p.pick);
   cls ? show(`<div class="page white ${cls}">${html}</div>`, 'full') : $('.page', layer).innerHTML = html;
+}
+
+// 결과가 보이는 동안에만 숫자를 바꾼다. 고르는 중에 다시 그리면 누른 것이 빗나갈 수 있다
+function freshPoll() {
+  if (!$('.opt em', layer)) return;
+  const at = [...layer.querySelectorAll('*')].map(e => e.scrollTop).find(Boolean) || 0; drawPoll();
+  if (at) for (const e of layer.querySelectorAll('*')) if (e.scrollHeight > e.clientHeight) e.scrollTop = at;
 }
 
 app.addEventListener('click', e => {

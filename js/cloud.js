@@ -143,16 +143,31 @@ const CLOUD = {
     return F.onSnapshot(F.query(F.collection(this.db, 'rooms', a.id, 'replies'), F.orderBy('at', 'desc'), F.limit(n)),
       s => fn(s.docs.map(d => { const v = d.data({serverTimestamps: 'estimate'}); return {...v, id: d.id, ts: stampOf(v.at.toDate())}; })), () => fn(null));
   },
+  // 투표 화면을 열어 둔 동안 3초마다, 2분이 지나면 15초마다 새로 읽는다.
+  // 실시간 구독은 한 표마다 보는 사람 수만큼 읽기가 들어서 사람이 몰리면 무료 한도(하루 5만 번)를 금방 넘긴다
+  watchPoll(id) {
+    clearInterval(this.pollTimer); if (!this.on) return;
+    let n = 0; const p = UI.poll, look = () => {
+      if (UI.poll !== p) return clearInterval(this.pollTimer);
+      if (!document.hidden && (n < 40 || n % 5 === 0)) this.count(id);
+      if (pollState(p.m.poll, null).closed) clearInterval(this.pollTimer);              // 마감되면 마지막으로 한 번만
+      n++;
+    };
+    this.pollTimer = setInterval(look, 3000); look();
+  },
   async count(id) {                                                                    // 투표 수 읽기
-    if (!this.F || Date.now() - (this.counts[id]?.t || 0) < 1e4) return;
-    this.counts[id] = {...this.counts[id], t: Date.now()};
-    try { const d = await this.F.getDoc(this.F.doc(this.db, 'votes', id)); this.counts[id].v = d.data() || {}; if (UI.poll) drawPoll(); } catch {}
+    const c = this.counts[id] ||= {}, k = c.sent || 0; if (c.busy) return; c.busy = true;
+    try {
+      const f = await this.read('votes/' + id) || {}, v = Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'last').map(([k, x]) => [k, +x.integerValue || 0]));
+      if (k !== (c.sent || 0) || c.voting || JSON.stringify(v) === JSON.stringify(c.v)) return;      // 읽는 사이에 내가 투표했으면 다음 번에
+      c.v = v; if (UI.poll?.m.id === id) freshPoll();
+    } catch {} finally { c.busy = false; }
   },
   async vote(id, from, to) {
     if (!this.F || from === to) return;
     const F = this.F, ref = F.doc(this.db, 'votes', id), step = (k, d) => F.setDoc(ref, {['o' + k]: F.increment(d), last: 'o' + k}, {merge: true});
-    const v = (this.counts[id] ||= {}).v ||= {}; v['o' + to] = (v['o' + to] || 0) + 1; if (from != null) v['o' + from] = Math.max(0, (v['o' + from] || 0) - 1);
-    try { if (from != null) await step(from, -1); await step(to, 1); } catch (e) { console.error(e); }
+    const c = this.counts[id] ||= {}, v = c.v = {...c.v}; c.sent = (c.sent || 0) + 1; c.voting = (c.voting || 0) + 1; v['o' + to] = (v['o' + to] || 0) + 1; if (from != null) v['o' + from] = Math.max(0, (v['o' + from] || 0) - 1);
+    try { if (from != null) await step(from, -1); await step(to, 1); } catch (e) { console.error(e); } finally { c.voting--; }
   },
 };
 CLOUD.early = CLOUD.on ? CLOUD.read('app/studio').catch(() => null) : Promise.resolve(null);
