@@ -46,7 +46,7 @@ for (const a of BASE) {
 
 /* ---------- 상태 ----------
    S: 팬 쪽(이름, 답장, 읽은 위치, 설정)      C: 관리자 쪽(아티스트, 보낸 글, 예약, 고친 글) */
-const newS = () => ({nick: '', mood: '', photo: '', rooms: {}, set: {banner: true, typing: true, size: 1}, notice: 0});
+const newS = () => ({nick: '', mood: '', photo: '', cover: '', birth: '', rooms: {}, set: {banner: true, typing: true, size: 1}, notice: 0});
 const newC = () => ({start: Date.now(), artists: {}, added: [], posts: {}, drafts: {}, edits: {}});
 let S = newS(), C = newC();
 const ARTISTS = []; let nextOpen = Infinity;                 // 다음 채팅방이 열리는 시각

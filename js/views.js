@@ -9,6 +9,7 @@ const I = {
   store: ic('<path d="M4.500 11v7a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M3.500 8L5 4h14l1.500 4a2.800 2.800 0 0 1-5.600 0 2.900 2.900 0 0 1-5.800 0 2.800 2.800 0 0 1-5.600 0zM8.500 15.500h4"/>'),
   bell: ic('<path d="M5 17.500c1.200-1.400 1.500-3 1.500-6.500a5.500 5.500 0 0 1 11 0c0 3.500.3 5.100 1.500 6.500zM10 20.300a2.200 2.200 0 0 0 4 0"/>'), bellOff: ic('<path d="M7 8.700c-.3.700-.5 1.500-.5 2.300 0 3.500-.3 5.100-1.500 6.500h12.500M9 6.400A5.500 5.500 0 0 1 17.500 11c0 2 .1 3.400.4 4.500M10 20.300a2.200 2.200 0 0 0 4 0M4 4l16 16"/>'),
   grid: ic('<rect x="4" y="4" width="16" height="16" rx="1.500"/><path d="M12 4v16M4 12h16"/>'), arrow: ic('<path d="M4 12h16M14 6l6 6-6 6"/>'),
+  camera: ic('<rect x="4" y="4" width="16" height="16" rx="2.500"/><circle cx="12" cy="12.500" r="3.200"/><path d="M7.500 7.500v.01"/>'), cake: ic('<path d="M4 20h16M5.500 20v-7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7M12 11V7.500M12 4.500v.01M5.500 15.500c2.200 1.700 4.300 1.700 6.500 0 2.200 1.700 4.300 1.700 6.500 0"/>'),
   gear: ic('<path d="M12 2.800l8 4.600v9.200l-8 4.600-8-4.600V7.400z"/><circle cx="12" cy="12" r="2.600"/>'),
   person: ic('<circle cx="12" cy="7.500" r="3.700"/><path d="M4.500 20.200c0-4 3-6 7.500-6s7.500 2 7.500 6z"/>'), chat: ic('<path d="M12 3.500h1a7.500 7.500 0 0 1 7.500 7.500v7a2 2 0 0 1-2 2H11A7.500 7.500 0 0 1 3.500 12.500V11A7.500 7.500 0 0 1 11 3.500z"/>'),
   notice: ic('<path d="M4 9.500v5h3.500L19 19V5L7.500 9.500zM8 14.500l1 4.500"/>'), faq: ic('<circle cx="12" cy="12" r="8.800"/><path d="M9.500 9.700a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.9-1.100 1.700M12 16.800v.01"/>'),
@@ -159,6 +160,14 @@ const meForm = label => `<form id="meForm">
 const shotsOf = a => timeline(a).filter(m => m.by === 'ar' && m.media && m.media.kind !== 'audio');
 const thumb = ({media: {kind, id, poster}}) => { const u = img(kind === 'video' ? poster : id); return u ? `<img src="${u}" alt="">` : kind === 'image' ? '<i class="spin"></i>' : I.play; };
 
+const birthText = () => S.birth ? S.birth.split('-').map(Number).join('월 ') + '일' : '';
+const pick2 = (id, label, n, on) => `<label class="field">${label}<select id="${id}"><option value="">선택</option>${Array.from({length: n}, (_, i) => `<option value="${pad(i + 1)}" ${on === pad(i + 1) ? 'selected' : ''}>${i + 1}${label}</option>`).join('')}</select></label>`;
+const meSetHtml = k => {
+  const [t, d, max] = {nick: ['닉네임', '아티스트의 메시지에서 이 이름으로 불려요. 채팅방에서 애칭을 따로 정했다면 그 방에서는 애칭으로 불려요.', 10], mood: ['상태 메시지', '내 프로필에 보여요.', 20], birth: ['생일', '이 기기에만 저장되고 나에게만 보여요.']}[k], [m, day] = S.birth.split('-');
+  return `<form id="meSetForm" class="sheet" data-k="${k}"><h2>${t}</h2><p>${d}</p>${k === 'birth' ? `<div class="pair2">${pick2('birthM', '월', 12, m)}${pick2('birthD', '일', 31, day)}</div>${S.birth ? '<button type="button" class="soft" data-do="meClear:birth">생일 지우기</button>' : ''}`
+    : `<label class="field">${t}<input id="meSetText" maxlength="${max}" autocomplete="off" enterkeyhint="done" placeholder="${max}자까지" value="${esc(S[k])}"></label>`}<button class="cta">저장</button></form>`;
+};
+
 const PAGES = {
   chat(a) {
     const b = backOf(a);
@@ -190,7 +199,16 @@ const PAGES = {
       <div class="grid">${'<span></span>'.repeat(new Date(y, m - 1, 1).getDay())}${Array.from({length: new Date(y, m, 0).getDate()}, (_, i) => cell(i + 1)).join('')}</div>
       ${Object.keys(days).length ? '' : '<p class="none">이 달에는 받은 사진이 없어요</p>'}</div>`};
   },
-  me: () => ({html: `${bar('내 프로필')}<div class="scroll pad">${meForm('저장')}</div>`}),
+  me: () => ({cls: 'artistPage', style: `background-image:linear-gradient(#0002,#000a)${`,url("${img(S.cover) || img('bg-sky')}")`}`, html: `
+      <header class="bar">${btn('back', 'x', '닫기')}<h1></h1><span></span></header>
+      <div class="who self"><button data-do="view:${S.photo}" ${img(S.photo) ? '' : 'disabled'} aria-label="내 사진 크게 보기">${myFace('big')}</button>
+        <h2>${esc(S.nick)}</h2>${S.mood ? `<p>${esc(S.mood)}</p>` : ''}${S.birth ? `<p class="birth">${I.cake}${birthText()}</p>` : ''}
+        <button class="edit" data-do="go:profile"><i>${I.gear}</i>프로필 편집</button></div>`}),
+  profile: () => ({html: `${bar('프로필 편집')}<div class="scroll mineEdit">
+      <div class="cover2" ${img(S.cover) ? `style="background-image:url('${img(S.cover)}')"` : ''}><label aria-label="배경 사진 바꾸기">${I.camera}<input type="file" id="meCover" accept="image/*"></label></div>
+      <div class="card2"><label class="shot2" aria-label="프로필 사진 바꾸기">${myFace('big')}<i>${I.camera}</i><input type="file" id="mePhoto" accept="image/*"></label>
+      ${[['nick', '닉네임', S.nick], ['mood', '상태 메시지', S.mood, ''], ['birth', '생일 (선택)', birthText(), '생일은 이 기기에만 저장되고 나에게만 보여요']].map(([k, t, v, d]) => `<button class="row2" data-do="meSet:${k}"><span><small>${t}</small><b class="${v ? '' : 'none'}">${esc(v) || '미등록'}</b>${d ? `<small>${d}</small>` : ''}</span>${I.next}</button>`).join('')}
+      ${S.photo || S.cover ? `<div class="undo2">${S.photo ? '<button class="soft" data-do="meClear:photo">기본 프로필 사진으로</button>' : ''}${S.cover ? '<button class="soft" data-do="meClear:cover">기본 배경으로</button>' : ''}</div>` : ''}</div></div>`}),
   hello: () => ({cls: 'hello', html: `<div class="scroll pad"><h1>아티스트가 뭐라고 부르면 좋을까요?</h1><p>메시지 속에서 이 이름으로 불려요. 나중에 언제든 바꿀 수 있어요.</p>${meForm('시작하기')}</div>`}),
   my() {
     const all = subs(), sum = f => all.reduce((n, a) => n + f(room(a)), 0);

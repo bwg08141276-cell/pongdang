@@ -282,6 +282,8 @@ const DO = {
     set(!r.mute); toast(r.mute ? '이 채팅방 알림을 껐어요' : '이 채팅방 알림을 켰어요');
     PUSH.mute().catch(e => { console.error(e); set(!r.mute); toast('알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요'); });
   },
+  meSet(k) { show(meSetHtml(k), 'dim'); },
+  meClear(k) { S[k] = ''; save(); closeLayer(); fill(); drawHome(); toast(k === 'birth' ? '생일을 지웠어요' : '기본으로 바꿨어요'); },
   roomSet(k) { show(roomSetHtml(open.a, k), 'dim'); },
   roomBadge() { const r = room(open.a); r.badge = r.badge === false; save(); fill(); },
   // 사진 달력
@@ -394,7 +396,8 @@ app.addEventListener('change', async e => {
   if (e.target.dataset.a) return adminInput(e.target);
   const f = e.target.files?.[0]; if (!f) return;
   const id = e.target.id; e.target.disabled = true;
-  if (id === 'mePhoto') { const m = await saveImage(f, 480); if (m) { const v = [$('#meNick').value, $('#meMood').value]; S.photo = m.id; save(); fill(); $('#meNick').value = v[0]; $('#meMood').value = v[1]; drawHome(); } }
+  if (id === 'mePhoto') { const m = await saveImage(f, 480); if (m) { const v = [$('#meNick')?.value, $('#meMood')?.value]; S.photo = m.id; save(); fill(); if ($('#meNick')) { $('#meNick').value = v[0]; $('#meMood').value = v[1]; } drawHome(); } }
+  else if (id === 'meCover') { const m = await saveImage(f, 1280); if (m) { S.cover = m.id; save(); fill(); } }
   else if (id === 'backPhoto') { const m = await saveImage(f, 1600); if (m) { Object.assign(room(open.a), {mine: m.id, mineTone: m.tone, bg: 'mine'}); save(); fill(); } }
   else if (id === 'sendMedia' || id === 'sendAudio') { closeLayer(); const m = await saveMedia(f); if (m && inRoom()) { toast(''); sendItem({media: m}); } }
   else await adminFile(e.target, f);
@@ -405,10 +408,21 @@ app.addEventListener('submit', e => {
   adminSubmit(e.target.id);
   if (e.target.id === 'composer') send();
   if (e.target.id === 'meForm') {
-    const v = $('#meNick').value.trim(), first = !S.nick;
+    const v = $('#meNick').value.trim();
     if (!v) { $('#meNick').focus(); return toast('불릴 이름을 적어 주세요'); }
     S.nick = v; S.mood = $('#meMood').value.trim(); save(); drawHome();
-    if (first) route(); else { back(); toast('저장했어요'); }
+    route();
+  }
+  if (e.target.id === 'meSetForm') {
+    const k = e.target.dataset.k; let v = $('#meSetText')?.value.trim();
+    if (k === 'nick' && !v) { $('#meSetText').focus(); return toast('닉네임을 적어 주세요'); }
+    if (k === 'birth') {
+      const m = $('#birthM').value, d = $('#birthD').value;
+      if (!m || !d) return toast('월과 일을 모두 골라 주세요');
+      if (+d > new Date(2024, +m, 0).getDate()) return toast(`${+m}월에는 ${+d}일이 없어요`);
+      v = `${m}-${d}`;
+    }
+    S[k] = v; save(); closeLayer(); fill(); drawHome(); toast('저장했어요');
   }
   if (e.target.id === 'roomSetForm') { room(open.a)[e.target.dataset.k] = $('#roomSetText').value.trim(); save(); closeLayer(); fill(); drawHome(); toast('저장했어요'); }
   if (e.target.id === 'pollForm') {
