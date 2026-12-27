@@ -1,7 +1,7 @@
 /* pongdang 알림 서버 (Cloudflare Workers 무료 요금제)
 
    GET  /key      알림을 신청할 때 쓰는 공개 열쇠
-   POST /sub      알림 신청 {endpoint}      POST /unsub   신청 취소 {endpoint}
+   POST /sub      알림 신청 {endpoint, mute: [알림을 끈 채팅방]}      POST /unsub   신청 취소 {endpoint}
    GET  /status   신청한 기기가 있는지, 최근에 보낸 결과가 어땠는지 (주소는 보여 주지 않는다)
    POST /ping     관리자가 방금 보냈으니 확인해 달라는 신호. 누가 불러도 서버 내용만 다시 읽으므로 가짜 알림은 보낼 수 없다
    GET  /latest   최근에 도착한 메시지. 알림을 받은 휴대폰이 읽어서 몇 개가 왔는지 확인한다
@@ -31,9 +31,9 @@ export default {
       if (path === 'GET /status') return json(await bell.status());
       if (path === 'POST /ping') { await bell.check(); return json({ok: true}); }
       if (path === 'POST /sub' || path === 'POST /unsub') {
-        const {endpoint} = JSON.parse((await req.text()).slice(0, 3000)), u = URL.parse(endpoint);
+        const {endpoint, mute} = JSON.parse((await req.text()).slice(0, 3000)), u = URL.parse(endpoint);
         if (u?.protocol !== 'https:' || u.port || !PUSH_HOST.test(u.hostname) || endpoint.length > 2000) return json({error: 'endpoint'}, 400);
-        return json(path === 'POST /sub' ? await bell.add(endpoint) : await bell.remove(endpoint));
+        return json(path === 'POST /sub' ? await bell.add(endpoint, Array.isArray(mute) ? mute.filter(x => /^[\w-]{1,40}$/.test(x)).slice(0, 30) : []) : await bell.remove(endpoint));
       }
       return json({error: 'not found'}, 404);
     } catch (e) { console.error(e); return json({error: 'server'}, 500); }
@@ -50,6 +50,7 @@ export class Bell extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (n INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT UNIQUE NOT NULL);
       CREATE TABLE IF NOT EXISTS told (id TEXT PRIMARY KEY, due INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS memo (k TEXT PRIMARY KEY, v TEXT NOT NULL);`);
+    if (!this.sql.exec('PRAGMA table_info(subs)').toArray().some(c => c.name === 'mute')) this.sql.exec("ALTER TABLE subs ADD COLUMN mute TEXT NOT NULL DEFAULT '[]'");
   }
   get(k) { const r = this.sql.exec('SELECT v FROM memo WHERE k = ?', k).toArray()[0]; return r ? JSON.parse(r.v) : null; }
   set(k, v) { this.sql.exec('INSERT OR REPLACE INTO memo VALUES (?, ?)', k, JSON.stringify(v)); }
@@ -76,10 +77,11 @@ export class Bell extends DurableObject {
   }
 
   /* ---------- 신청 ---------- */
-  async add(endpoint) {
-    if (this.sql.exec('SELECT 1 FROM subs WHERE endpoint = ?', endpoint).toArray().length) return {ok: true};
+  async add(endpoint, mute = []) {
+    const off = JSON.stringify(mute);
+    if (this.sql.exec('SELECT 1 FROM subs WHERE endpoint = ?', endpoint).toArray().length) { this.sql.exec('UPDATE subs SET mute = ? WHERE endpoint = ?', off, endpoint); return {ok: true}; }
     if (this.sql.exec('SELECT COUNT(*) AS c FROM subs').one().c >= LIMIT) return {error: 'full'};
-    this.sql.exec('INSERT INTO subs (endpoint) VALUES (?)', endpoint);
+    this.sql.exec('INSERT INTO subs (endpoint, mute) VALUES (?, ?)', endpoint, off);
     return {ok: await this.send(endpoint), first: true};                                    // 잘 도착하는지 바로 한 번 보내 본다
   }
   async status() { return {now: Date.now(), devices: this.sql.exec('SELECT COUNT(*) AS c FROM subs').one().c ? 'yes' : 'none', waves: this.get('waves') || [], results: this.get('results') || [], next: await this.ctx.storage.getAlarm(), rooms: BASE.map(a => ({id: a.id, open: openOf(a) <= Date.now()}))}; }
@@ -123,14 +125,16 @@ export class Bell extends DurableObject {
   }
   // 때가 된 글 가운데 아직 알리지 않은 것이 있으면 모두에게 알리기 시작한다
   look() {
-    const t = Date.now(); let fresh = false;
+    const t = Date.now(), rooms = new Set();
     for (const p of this.posts(t)) {
       if (p.due > t || p.due < t - 2 * 864e5) continue;
-      if (this.sql.exec('INSERT OR IGNORE INTO told VALUES (?, ?)', p.id, p.due).rowsWritten && p.due > t - FRESH) fresh = true;
+      if (this.sql.exec('INSERT OR IGNORE INTO told VALUES (?, ?)', p.id, p.due).rowsWritten && p.due > t - FRESH) rooms.add(p.room);
     }
     this.sql.exec('DELETE FROM told WHERE due < ?', t - 3 * 864e5);
-    if (fresh) this.set('waves', [...this.get('waves') || [], t].slice(-5));
-    if (fresh) this.get('at') == null ? this.set('at', 0) : this.set('again', true);        // 보내는 중에 또 왔으면 끝난 뒤 한 바퀴 더
+    if (!rooms.size) return;
+    this.set('waves', [...this.get('waves') || [], t].slice(-5));
+    if (this.get('at') == null) { this.set('at', 0); this.set('rooms', [...rooms]); }
+    else this.set('again', [...new Set([...this.get('again') || [], ...rooms])]);            // 보내는 중에 또 왔으면 끝난 뒤 한 바퀴 더
   }
   async next() {
     const t = Date.now(), wait = this.get('at') != null ? t : this.posts(t).find(p => p.due > t)?.due;
@@ -141,11 +145,12 @@ export class Bell extends DurableObject {
     this.look();
     const at = this.get('at');
     if (at != null) {
-      const rows = this.sql.exec('SELECT n, endpoint FROM subs WHERE n > ? ORDER BY n LIMIT ?', at, BATCH).toArray();
+      const rows = this.sql.exec('SELECT n, endpoint, mute FROM subs WHERE n > ? ORDER BY n LIMIT ?', at, BATCH).toArray();
+      const rooms = this.get('rooms'), heard = r => { const off = JSON.parse(r.mute); return !rooms || rooms.some(x => !off.includes(x)); };      // 새 글이 모두 꺼 둔 방의 것이면 건너뛴다
       // 다음 자리를 먼저 적어 둔다. 중간에 멈춰도 같은 사람에게 두 번 가지 않는다
       if (rows.length === BATCH) this.set('at', rows.at(-1).n);
-      else { this.sql.exec("DELETE FROM memo WHERE k = 'at'"); if (this.get('again')) { this.set('at', 0); this.set('again', false); } }
-      await Promise.all(rows.map(r => this.send(r.endpoint)));
+      else { this.sql.exec("DELETE FROM memo WHERE k = 'at'"); const more = this.get('again'); if (more) { this.set('at', 0); this.set('rooms', more === true ? null : more); this.set('again', false); } }
+      await Promise.all(rows.filter(heard).map(r => this.send(r.endpoint)));
     }
     await this.next();
   }

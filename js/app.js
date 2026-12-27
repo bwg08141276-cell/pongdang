@@ -28,7 +28,8 @@ function route() {
   if (to.name === 'studio' && !OWNER.on) return go('admin');
   const old = open?.el, el = document.createElement('section');
   open = {...to, el}; fill();
-  if (pop && old) { pagesEl.prepend(el); slideOut(old); }
+  if (to.name === 'chat' && old?.classList.contains('room')) { old.remove(); pagesEl.append(el); }      // 방에서 다른 방으로 바로 갈 때. 같은 id가 두 벌이면 새 방이 비어 보인다
+  else if (pop && old) { pagesEl.prepend(el); slideOut(old); }
   else { pagesEl.append(el); if (!calm && trail.length > 1) el.classList.add('in'); if (old) setTimeout(() => old.remove(), calm ? 0 : 340); }
   app.classList.add('covered');
   if (to.name === 'chat') enterRoom();
@@ -68,7 +69,7 @@ function roomBar() {
   $('#roomBar').className = `bar ${UI.hits ? 'finding' : ''}`;
   $('#roomBar').innerHTML = UI.hits
     ? `<div class="finder"><label>${I.search}<input id="find" type="search" placeholder="대화 내용 검색" autocomplete="off" enterkeyhint="search"></label><small id="hits"></small>${btn('hit:-1', 'up', '이전 결과')}${btn('hit:1', 'down', '다음 결과')}<button data-do="find">취소</button></div>`
-    : `${btn('back', 'back', '뒤로')}<h1><button data-do="go:artist-${open.a.id}">${esc(open.a.이름)}</button></h1><span>${btn('find', 'search', '대화 검색')}${btn('roomMenu', 'dots', '메뉴')}</span><p aria-label="구독한 지 ${daysSince(room(open.a).sub)}일"><b>pongdang</b>${I.heart}<span>+ ${daysSince(room(open.a).sub)}</span></p>`;
+    : `${btn('back', 'back', '뒤로')}<h1><button data-do="go:artist-${open.a.id}">${esc(roomName(open.a))}</button></h1><span>${btn('find', 'search', '대화 검색')}${btn('roomMenu', 'dots', '메뉴')}</span><p aria-label="구독한 지 ${daysSince(room(open.a).sub)}일"><b>pongdang</b>${I.heart}<span>+ ${daysSince(room(open.a).sub)}</span></p>`;
 }
 function drawLog(end) {
   const log = $('#log'), stick = end || far(log) < 90, at = log.scrollTop;
@@ -117,7 +118,7 @@ function arrived(a, key, quiet) {
   if (UI.typing === a.id) UI.typing = '';
   r.left = 3;
   if (inRoom(a)) { UI.win++; r.read = a.대본.length; r.items.forEach(x => delete x.un); save(); drawLog(); popLast(key); composer(); }
-  else { r.hid = false; save(); if (!UI.find) drawHome(); if (S.set.banner && !quiet) banner(a); }
+  else { r.hid = false; save(); if (!UI.find) drawHome(); if (S.set.banner && !r.mute && !quiet) banner(a); }
 }
 
 // 관리자가 보낸 글, 예약, 인사: 때가 되면 채팅방에 넣는다
@@ -179,6 +180,8 @@ function hit(d) {
 let undoFocus = null;
 function show(html, cls) { undoFocus = document.activeElement; layer.className = cls; layer.innerHTML = html; $('button,input', layer)?.focus({preventScroll: true}); }
 function closeLayer() { if (!layer.innerHTML) return; layer.className = ''; layer.innerHTML = ''; UI.poll = null; if (undoFocus?.isConnected && undoFocus.tagName === 'BUTTON') undoFocus.focus({preventScroll: true}); }
+// 열려 있는 메뉴의 내용만 바꾼다. 통째로 다시 넣으면 또 밀려 들어온다
+function freshDrawer(a) { const d = $('.drawer', layer), t = document.createElement('template'); if (d) { t.innerHTML = drawerHtml(a); d.replaceChildren(...t.content.firstElementChild.childNodes); } }
 let onYes = null;
 function ask(title, body, yes, fn) { onYes = fn; show(`<div class="dialog" role="alertdialog" aria-label="${title}"><b>${title}</b><p>${body}</p><div><button data-do="close">취소</button><button data-do="yes">${yes}</button></div></div>`, 'dim mid'); }
 let tt = 0, bt = 0;
@@ -266,18 +269,21 @@ const DO = {
     Object.assign(r, freshRoom(a), {sub: now().slice(0, 10), fav: false, hid: false, since: a.대본.length ? Date.now() : 0}); save(); drawHome(); fill(); toast(`${a.이름}님을 친구로 추가했어요`);
   },
   talk(id) { trail.at(-2) === `#chat-${id}` ? history.back() : go(`chat-${id}`); },
-  fav(id) { const r = room(artist(id)); r.fav = !r.fav; save(); drawHome(); if (open?.name === 'artist') fill(); toast(r.fav ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요'); },
+  fav(id) { const r = room(artist(id)); r.fav = !r.fav; save(); drawHome(); if (open?.name === 'artist') fill(); freshDrawer(artist(id)); toast(r.fav ? '즐겨찾기에 추가했어요' : '즐겨찾기에서 뺐어요'); },
   unsub(id) {
     const a = artist(id);
     ask(`${a.이름}님 구독을 해지할까요?`, '채팅방과 내 답장도 함께 지워져요.', '해지', () => { wipe(a); Object.assign(room(a), {sub: '', fav: false}); save(); drawHome(); fill(); toast('구독을 해지했어요'); });
   },
   artistMenu(id) { show(menuHtml([[`unsub:${id}`, 'out', '구독 해지', 'danger']]), 'dim'); },
 
-  roomMenu() {
-    const a = open.a, r = room(a);
-    show(menuHtml([[`go:artist-${a.id}`, 'person', '프로필 보기'], [`fav:${a.id}`, 'star', r.fav ? '즐겨찾기 해제' : '즐겨찾기'], ['cal', 'calendar', '사진 달력'], [`go:back-${a.id}`, 'photo', '배경 바꾸기'], OWNER.on && ['asArtist', 'pen', UI.asArtist ? '아티스트로 쓰기 끄기' : '아티스트로 쓰기'],
-      OWNER.on && ['makePoll', 'vote', '투표 만들기'], ['again', 'redo', '대화 처음부터 보기'], ['leave', 'out', '채팅방 나가기', 'danger']]), 'dim');
+  roomMenu() { show(drawerHtml(open.a), 'dim side'); },
+  roomMute() {
+    const a = open.a, r = room(a), set = on => { r.mute = on; save(); drawHome(); freshDrawer(a); };
+    set(!r.mute); toast(r.mute ? '이 채팅방 알림을 껐어요' : '이 채팅방 알림을 켰어요');
+    PUSH.mute().catch(e => { console.error(e); set(!r.mute); toast('알림 설정을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요'); });
   },
+  roomSet(k) { show(roomSetHtml(open.a, k), 'dim'); },
+  roomBadge() { const r = room(open.a); r.badge = r.badge === false; save(); fill(); },
   // 사진 달력
   cal() { UI.month = (shotsOf(open.a).at(-1)?.ts || now()).slice(0, 7); go(`cal-${open.a.id}`); },
   month(m) { UI.month = m; fill(); },
@@ -289,7 +295,7 @@ const DO = {
       <div class="acts">${list.length > 1 ? btn('dayGo:-1', 'back', '이전 사진') : ''}<button data-do="jump:${m.key}">대화에서 보기</button>${list.length > 1 ? btn('dayGo:1', 'next', '다음 사진') : ''}</div>`, 'viewer');
   },
   jump(key) { UI.jump = key; const to = `#chat-${open.a.id}`; trail.at(-2) === to ? history.back() : go(to.slice(1)); },
-  again() { const a = open.a; ask('처음부터 다시 볼까요?', '내 답장과 투표가 지워지고, 처음 들어온 화면으로 돌아가요.', '다시 보기', () => { wipe(a); tick(true); enterRoom(); }); },
+  again() { const a = open.a; ask('처음부터 다시 볼까요?', '내 답장과 투표가 지워지고, 처음 들어온 화면으로 돌아가요.', '다시 보기', () => { wipe(a); tick(true); inRoom() ? enterRoom() : DO.talk(a.id); }); },
   leave() { const a = open.a; ask('채팅방을 나갈까요?', '대화와 내 답장이 지워져요. 구독은 그대로예요.', '나가기', () => { wipe(a, true); go('chats'); }); },
   find() { UI.hits = UI.hits ? null : []; roomBar(); if (UI.hits) $('#find').focus(); else $('#log .hit')?.classList.remove('hit'); },
   hit(d) { if (UI.hits.length) hit(+d); },
@@ -368,11 +374,11 @@ function freshPoll() {
 }
 
 app.addEventListener('click', e => {
-  if (e.target === layer && /^(dim|press)$/.test(layer.className)) return closeLayer();
+  if (e.target === layer && /^(dim|press|dim side)$/.test(layer.className)) return closeLayer();
   const el = e.target.closest('[data-do]');
   if (!el || el.disabled) return;
   const [, name, arg] = el.dataset.do.replace(/^dur\d+/, 'dur').match(/^(\w+):?(.*)$/);
-  if (el.closest('.menu,.float')) closeLayer();
+  if (el.closest('.menu,.float,.owner')) closeLayer();
   DO[name](arg, el);
 });
 app.addEventListener('pointerdown', e => { if (e.target.closest('.send,#emoji button')) e.preventDefault(); });   // 자판이 내려가지 않게
@@ -404,6 +410,7 @@ app.addEventListener('submit', e => {
     S.nick = v; S.mood = $('#meMood').value.trim(); save(); drawHome();
     if (first) route(); else { back(); toast('저장했어요'); }
   }
+  if (e.target.id === 'roomSetForm') { room(open.a)[e.target.dataset.k] = $('#roomSetText').value.trim(); save(); closeLayer(); fill(); drawHome(); toast('저장했어요'); }
   if (e.target.id === 'pollForm') {
     const q = $('#pAsk').value.trim(), opts = [...$('#pOpts').querySelectorAll('input')].map(x => x.value.trim()).filter(Boolean);
     if (!q) { $('#pAsk').focus(); return toast('투표 제목을 적어 주세요'); }

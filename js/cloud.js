@@ -135,7 +135,7 @@ const CLOUD = {
   reply(a, x) {
     if (!this.F) return;
     const F = this.F, ref = F.doc(F.collection(this.db, 'rooms', a.id, 'replies')); x.rid = ref.id;
-    F.setDoc(ref, {nick: S.nick, text: x.text || '', quote: (x.quote || '').slice(0, 100), kind: x.media?.kind || '', at: F.serverTimestamp()}).catch(e => console.error(e));
+    F.setDoc(ref, {nick: nickOf(a.id), text: x.text || '', quote: (x.quote || '').slice(0, 100), kind: x.media?.kind || '', at: F.serverTimestamp()}).catch(e => console.error(e));
   },
   unreply(a, x) { if (x.rid && this.F) this.F.deleteDoc(this.F.doc(this.db, 'rooms', a.id, 'replies', x.rid)).catch(() => {}); },
   watchReplies(a, n, fn) {

@@ -18,6 +18,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     list = (await (await fetch(PUSH_URL + '/latest', {signal: stop.signal, cache: 'no-store'})).json()).list || [];
   } catch { return show('pongdang', '새 메시지가 도착했어요', {tag: 'new', data: 'chats'}); }
   const say = p => show(p.name, '메시지가 도착했습니다.', {tag: p.id, data: 'chat-' + p.room, timestamp: p.due});
+  const mute = await memo('mute') || []; list = list.filter(p => !mute.includes(p.room));
   const fresh = list.filter(p => p.due > seen.due && !seen.ids.includes(p.id));
   if (!fresh.length) {                                      // 아이폰은 깨울 때마다 알림을 꼭 보여 줘야 한다
     if (await memo('hello')) { await memo('hello', false); return show('pongdang', '알림을 켰어요. 새 메시지가 오면 여기로 알려 드릴게요.', {tag: 'hello', data: 'chats'}); }

@@ -7,6 +7,8 @@ const I = {
   heart: ic('<path d="M12 21C5.500 16.200 2.500 12.700 2.500 8.800 2.500 5.700 4.800 3.500 7.500 3.500c1.900 0 3.600 1 4.500 2.700.9-1.700 2.600-2.700 4.500-2.700 2.700 0 5 2.200 5 5.300 0 3.900-3 7.400-9.500 12.200z" fill="currentColor" stroke="none"/>'),
   trash: ic('<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500V18a2.500 2.500 0 0 0 2.500 2.500h7A2.500 2.500 0 0 0 18 18V6.500M10 11v5M14 11v5"/>'),
   store: ic('<path d="M4.500 11v7a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M3.500 8L5 4h14l1.500 4a2.800 2.800 0 0 1-5.600 0 2.900 2.900 0 0 1-5.800 0 2.800 2.800 0 0 1-5.600 0zM8.500 15.500h4"/>'),
+  bell: ic('<path d="M5 17.500c1.200-1.400 1.500-3 1.500-6.500a5.500 5.500 0 0 1 11 0c0 3.500.3 5.100 1.500 6.500zM10 20.300a2.200 2.200 0 0 0 4 0"/>'), bellOff: ic('<path d="M7 8.700c-.3.700-.5 1.500-.5 2.300 0 3.500-.3 5.100-1.500 6.500h12.500M9 6.400A5.500 5.500 0 0 1 17.500 11c0 2 .1 3.400.4 4.500M10 20.300a2.200 2.200 0 0 0 4 0M4 4l16 16"/>'),
+  grid: ic('<rect x="4" y="4" width="16" height="16" rx="1.500"/><path d="M12 4v16M4 12h16"/>'), arrow: ic('<path d="M4 12h16M14 6l6 6-6 6"/>'),
   gear: ic('<path d="M12 2.800l8 4.600v9.200l-8 4.600-8-4.600V7.400z"/><circle cx="12" cy="12" r="2.600"/>'),
   person: ic('<circle cx="12" cy="7.500" r="3.700"/><path d="M4.500 20.200c0-4 3-6 7.500-6s7.500 2 7.500 6z"/>'), chat: ic('<path d="M12 3.500h1a7.500 7.500 0 0 1 7.500 7.500v7a2 2 0 0 1-2 2H11A7.500 7.500 0 0 1 3.500 12.500V11A7.500 7.500 0 0 1 11 3.500z"/>'),
   notice: ic('<path d="M4 9.500v5h3.500L19 19V5L7.500 9.500zM8 14.500l1 4.500"/>'), faq: ic('<circle cx="12" cy="12" r="8.800"/><path d="M9.500 9.700a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.9-1.100 1.700M12 16.800v.01"/>'),
@@ -19,10 +21,10 @@ const I = {
 };
 const btn = (act, icon, label, cls = '') => `<button class="ic ${cls}" data-do="${act}" aria-label="${label}">${I[icon]}</button>`;
 // 채팅방 말풍선 옆 사진: 누르면 프로필이 열린다
-const faceBtn = a => `<button class="faceBtn" data-do="go:artist-${a.id}" aria-label="${esc(a.이름)} 프로필 보기">${face(a)}</button>`;
+const faceBtn = a => `<button class="faceBtn ${badgeOf(a) ? '' : 'plain'}" data-do="go:artist-${a.id}" aria-label="${esc(a.이름)} 프로필 보기">${face(a)}</button>`;
 const face = (a, cls = '') => img(a.사진) ? `<img class="face ${cls}" src="${img(a.사진)}" alt="">` : `<span class="face none ${cls}">${ic('<circle cx="12" cy="8.800" r="3.600"/><path d="M4.800 19.500v-.8c0-3.200 3-5.200 7.200-5.200s7.200 2 7.200 5.200v.8z"/>')}</span>`;
 const myFace = (cls = '') => S.photo ? `<img class="face ${cls}" src="${img(S.photo)}" alt="">` : `<span class="face none ${cls}">${ic('<circle cx="12" cy="8.800" r="3.600"/><path d="M4.800 19.500v-.8c0-3.200 3-5.200 7.200-5.200s7.200 2 7.200 5.200v.8z"/>')}</span>`;
-const badge = '<span class="artist">ARTIST</span>';
+const badge = '<span class="artist">ARTIST</span>', badgeOf = a => room(a).badge === false ? '' : badge;
 const count = n => n > 99 ? '99+' : n;
 
 /* ---------- 아래 탭 세 화면 ---------- */
@@ -44,13 +46,13 @@ const TABS = {
     title: 'CHATS', hint: '이름이나 대화 내용 검색',
     body(q) {
       const all = subs().filter(a => !room(a).hid).map(a => ({a, m: lastOf(a)}))
-        .filter(({a, m}) => !q || a.이름.includes(q) || timeline(a).some(x => preview(x).includes(q)))
+        .filter(({a, m}) => !q || a.이름.includes(q) || roomName(a).includes(q) || timeline(a).some(x => preview(x).includes(q)))
         .sort((x, y) => (x.m?.ts || room(x.a).sub) < (y.m?.ts || room(y.a).sub) ? 1 : -1);
       if (!all.length) return q ? empty('검색 결과가 없어요') : empty('아직 채팅방이 없어요', '친구를 추가하면 여기에 채팅방이 생겨요', 'go:friends', '친구 보러 가기');
       const row = ({a, m}) => {
-        const n = unread(a), hit = q && !a.이름.includes(q) && timeline(a).findLast(x => preview(x).includes(q));
+        const n = unread(a), hit = q && !a.이름.includes(q) && !roomName(a).includes(q) && timeline(a).findLast(x => preview(x).includes(q));
         return `<button class="chat" data-do="${UI.edit ? 'pick' : 'go:chat'}${UI.edit ? ':' : '-'}${a.id}" ${UI.edit ? `aria-pressed="${UI.pick.has(a.id)}"` : ''}>
-          ${UI.edit ? `<i class="pick">${I.check}</i>` : ''}${face(a)}<div><b>${esc(a.이름)}</b><p>${m ? esc(preview(hit || m)) : '아직 메시지가 없어요'}</p></div><aside>${m ? listDate(m.ts) : ''}${n ? `<em>${count(n)}</em>` : ''}</aside></button>`;
+          ${UI.edit ? `<i class="pick">${I.check}</i>` : ''}${face(a)}<div><b>${esc(roomName(a))}${room(a).mute ? I.bellOff : ''}</b><p>${m ? esc(preview(hit || m)) : '아직 메시지가 없어요'}</p></div><aside>${m ? listDate(m.ts) : ''}${n ? `<em>${count(n)}</em>` : ''}</aside></button>`;
       };
       const fav = all.filter(x => room(x.a).fav), rest = all.filter(x => !room(x.a).fav);
       return `${q || UI.edit ? '' : PUSH.card()}${fav.length ? `<h2>즐겨찾는 채팅방</h2>${fav.map(row).join('')}` : ''}${fav.length && rest.length ? '<hr>' : ''}${rest.length ? `<h2>최근 채팅방</h2>${rest.map(row).join('')}` : ''}`;
@@ -125,7 +127,7 @@ function logHtml(a) {
     const text = textOf(m); let b = '';
     if (m.poll) {
       const s = pollState(m.poll, r.votes[m.key]);
-      b = `<button class="poll" data-do="poll:${m.key}"><small>pongdang 투표</small><span class="cover"><b>투표 시작</b>${I.vote}</span><strong>Q. ${esc(call(m.poll.ask))}</strong><small>${s.when}</small><span class="act">${s.closed || r.votes[m.key] != null ? '결과 보기' : '투표하기'}${I.next}</span></button>`;
+      b = `<button class="poll" data-do="poll:${m.key}"><small>pongdang 투표</small><span class="cover"><b>투표 시작</b>${I.vote}</span><strong>Q. ${esc(call(m.poll.ask, a.id))}</strong><small>${s.when}</small><span class="act">${s.closed || r.votes[m.key] != null ? '결과 보기' : '투표하기'}${I.next}</span></button>`;
     } else if (m.voice) {
       b = `<button class="bub voice" data-do="voice:${m.key}" aria-label="음성 메시지 ${esc(m.voice)}"><span>${I.play}${waves}<small>${esc(m.voice)}</small></span>${UI.voice.has(m.key) ? `<p>${esc(text)}</p>` : ''}</button>`;
     } else {
@@ -134,10 +136,10 @@ function logHtml(a) {
     }
     const quote = m.quote ? `<div class="quote"><b>${m.by === 'me' ? `${esc(a.이름)}에게 답장` : 'ARTIST의 답장'}</b><p>${esc(m.quote)}</p></div>` : '';
     if (m.by === 'me') h += `<div class="msg mine ${cont ? 'cont' : ''}" data-key="${m.key}">${quote}<div class="line">${time}${b}</div></div>`;
-    else h += `<div class="msg ${cont ? 'cont' : ''}" data-key="${m.key}">${cont ? '' : `${faceBtn(a)}<p class="name">${badge}${esc(a.이름)}</p>`}
+    else h += `<div class="msg ${cont ? 'cont' : ''}" data-key="${m.key}">${cont ? '' : `${faceBtn(a)}<p class="name">${badgeOf(a)}${esc(a.이름)}</p>`}
       ${quote}<div class="line">${b}${time}</div></div>`;
   });
-  if (UI.typing === a.id) h += `<div class="msg typing">${faceBtn(a)}<p class="name">${badge}${esc(a.이름)}</p><div class="line"><div class="bub dots" aria-label="입력 중"><s></s><s></s><s></s></div></div></div>`;
+  if (UI.typing === a.id) h += `<div class="msg typing">${faceBtn(a)}<p class="name">${badgeOf(a)}${esc(a.이름)}</p><div class="line"><div class="bub dots" aria-label="입력 중"><s></s><s></s><s></s></div></div></div>`;
   return h;
 }
 
@@ -211,6 +213,15 @@ const PAGES = {
       ${OWNER.on ? `<h2>관리</h2><button class="item flat" data-do="go:admin"><span>관리자 화면</span>${I.next}</button>` : ''}
       <h2>계정</h2><button class="item flat" data-do="go:me"><span>내 프로필 바꾸기</span>${I.next}</button><button class="item flat danger" data-do="reset"><span>모든 데이터 초기화</span></button>
       <p class="fine">pongdang과 등장인물, 메시지는 모두 가상이에요. ${CLOUD.on ? '불릴 이름과 답장은 아티스트에게 전달돼요.' : '이름, 답장, 투표는 이 기기에만 저장되고 어디에도 전송되지 않아요.'}</p></div>`}),
+  option(a) {
+    const r = room(a), row = (act, t, d, v) => `<button class="set" data-do="${act}"><span>${t}${d ? `<small>${d}</small>` : ''}</span><em>${esc(v)}</em>${I.next}</button>`;
+    return {html: `${bar('채팅방 설정')}<div class="scroll pad option">
+      ${row('roomSet:name', '채팅방 이름', '', roomName(a))}
+      ${row('roomSet:nick', '애칭 설정', 'ARTIST가 불러 줄 애칭을 정할 수 있어요', nickOf(a.id))}<hr>
+      ${row(`go:back-${a.id}`, '배경 설정', '', '')}
+      <button class="set" role="switch" aria-checked="${r.badge !== false}" data-do="roomBadge"><span>ARTIST 뱃지 설정</span><i class="switch"></i></button><hr>
+      ${row('again', '대화 처음부터 보기', '내 답장과 투표가 지워져요', '')}</div>`};
+  },
   back(a) {
     const r = room(a);
     return {html: `${bar('채팅방 배경')}<div class="scroll pad"><div class="backs">${BACKS.map(b => `<button data-do="back2:${b.id}" aria-pressed="${r.bg === b.id}"><i style="${b.색 ? `background:${b.색}` : `background-image:url('${img(b.그림)}')`}">${I.check}</i>${b.이름}</button>`).join('')}
@@ -221,9 +232,9 @@ const PAGES = {
 /* ---------- 투표 화면, 투표 만들기, 메뉴 ---------- */
 function pollHtml(a, m, pick) {
   const r = room(a), vote = r.votes[m.key], s = pollState(m.poll, vote, true, m.id), done = s.closed || (vote != null && pick == null), on = pick ?? vote;
-  return `<header class="bar">${btn('close', 'x', '닫기')}<h1></h1><span></span></header><div class="scroll pad"><div class="asker">${face(a)}<span><b>${badge}${esc(a.이름)}</b><small>${dateSlash(m.ts)} ${clock(m.ts)}</small></span></div>
-    <h2 class="ask">${esc(call(m.poll.ask))}</h2><p class="when">${s.when}${done ? ` · ${s.sum}` : ''}</p>
-    <div role="radiogroup" aria-label="${esc(m.poll.ask)}">${m.poll.opts.map(([t], k) => `<button class="opt ${done ? 'done' : ''}" role="radio" aria-checked="${k === on}" data-do="pickOpt:${k}" ${done ? 'disabled' : ''}>${done ? `<s style="width:${s.rate(k)}%"></s>` : ''}<i>${I.check}</i><span>${esc(call(t))}</span>${done ? `<em>${s.rate(k)}%</em>` : ''}</button>`).join('')}</div></div>
+  return `<header class="bar">${btn('close', 'x', '닫기')}<h1></h1><span></span></header><div class="scroll pad"><div class="asker">${face(a)}<span><b>${badgeOf(a)}${esc(a.이름)}</b><small>${dateSlash(m.ts)} ${clock(m.ts)}</small></span></div>
+    <h2 class="ask">${esc(call(m.poll.ask, a.id))}</h2><p class="when">${s.when}${done ? ` · ${s.sum}` : ''}</p>
+    <div role="radiogroup" aria-label="${esc(call(m.poll.ask, a.id))}">${m.poll.opts.map(([t], k) => `<button class="opt ${done ? 'done' : ''}" role="radio" aria-checked="${k === on}" data-do="pickOpt:${k}" ${done ? 'disabled' : ''}>${done ? `<s style="width:${s.rate(k)}%"></s>` : ''}<i>${I.check}</i><span>${esc(call(t, a.id))}</span>${done ? `<em>${s.rate(k)}%</em>` : ''}</button>`).join('')}</div></div>
     ${s.closed ? '<button class="dock wide" disabled>투표가 끝났어요</button>' : done ? '<button class="dock wide quiet" data-do="revote">다시 투표하기</button>' : `<button class="dock wide" data-do="vote" ${on == null ? 'disabled' : ''}>투표하기</button>`}`;
 }
 const makePollHtml = () => `<form id="pollForm" class="sheet"><h2>투표 만들기</h2><p>아티스트가 연 투표처럼 채팅방에 올라가요. ${CLOUD.on ? '모두에게 보여요.' : '이 기기에서만 보여요.'}</p>
@@ -232,6 +243,20 @@ const makePollHtml = () => `<form id="pollForm" class="sheet"><h2>투표 만들�
   <div class="field">마감 시간<div class="seg" role="radiogroup" aria-label="마감 시간">${[[10, '10분'], [60, '1시간'], [1440, '하루']].map(([n, t], i) => `<button type="button" role="radio" aria-checked="${!i}" data-do="until:${n}">${t}</button>`).join('')}</div></div>
   <button class="cta">투표 올리기</button></form>`;
 const optField = n => `<div class="optField"><input maxlength="20" autocomplete="off" placeholder="항목 ${n}" aria-label="투표 항목 ${n}">${n > 2 ? `<button type="button" class="ic" data-do="lessOpt" aria-label="항목 지우기">${I.minus}</button>` : ''}</div>`;
+// 채팅방 오른쪽에서 열리는 메뉴
+const drawerHtml = a => {
+  const r = room(a), who = (go, f, name) => `<button class="friend" data-do="go:${go}">${f}<b>${name}</b></button>`;
+  return `<div class="drawer" role="dialog" aria-label="채팅방 메뉴"><header>${btn('roomMute', r.mute ? 'bellOff' : 'bell', r.mute ? '이 채팅방 알림 켜기' : '이 채팅방 알림 끄기', r.mute ? 'mute' : '')}${btn(`fav:${a.id}`, 'star', r.fav ? '즐겨찾기 해제' : '즐겨찾기', r.fav ? 'on' : 'mute')}</header>
+    <div class="scroll">${who('me', myFace(), esc(nickOf(a.id)))}${who(`artist-${a.id}`, face(a, 'ring'), badge + esc(a.이름))}
+      ${OWNER.on ? `<div class="owner"><button data-do="asArtist">${I.pen}<span>${UI.asArtist ? '아티스트로 쓰기 끄기' : '아티스트로 쓰기'}</span></button><button data-do="makePoll">${I.vote}<span>투표 만들기</span></button></div>` : ''}</div>
+    <div class="duo"><button data-do="cal">${I.grid}<span>사진 달력</span></button><button data-do="go:option-${a.id}">${I.gear}<span>채팅방 설정</span></button></div>
+    <button class="leave" data-do="leave">채팅방 나가기${I.arrow}</button></div>`;
+};
+const roomSetHtml = (a, k) => {
+  const r = room(a), [t, d, ph] = {name: ['채팅방 이름', '채팅방 위쪽과 목록에 보여요. 나에게만 보여요.', a.이름], nick: ['애칭 설정', `${esc(a.이름)}의 메시지에서 이 애칭으로 불려요.`, S.nick]}[k];
+  return `<form id="roomSetForm" class="sheet" data-k="${k}"><h2>${t}</h2><p>${d}</p><label class="field">${k === 'name' ? '이름' : '애칭'}<input id="roomSetText" maxlength="${k === 'name' ? 14 : 10}" autocomplete="off" enterkeyhint="done" placeholder="${esc(ph)}" value="${esc(r[k] || '')}"></label>
+    <p class="fine">비워 두면 “${esc(ph)}”${k === 'name' ? '으로 보여요' : '(으)로 불려요'}</p><button class="cta">저장</button></form>`;
+};
 const menuHtml = list => `<div class="sheet menu">${list.filter(Boolean).map(([act, icon, t, cls = '']) => `<button class="item ${cls}" data-do="${act}">${I[icon]}<span>${t}</span></button>`).join('')}</div>`;
 
 const canRecord = window.top === window && !!navigator.mediaDevices?.getUserMedia && 'MediaRecorder' in window;

@@ -94,7 +94,7 @@ const unreadAll = () => subs().reduce((n, a) => n + unread(a), 0);
 // 지난 대화 + 대본, 그 뒤에 관리자가 보낸 글과 내 답장을 시각 순서로
 function timeline(a, all) {
   const r = room(a), out = [];
-  const add = m => { const e = editOf(a, m.key); if (e?.gone || (!all && r.gone.includes(m.key))) return; if (e) m = {...m, ...e}; if (m.poll?.dur) m.poll = {...m.poll, end: ms(m.ts) + m.poll.dur * 6e4}; out.push(m); };
+  const add = m => { const e = editOf(a, m.key); if (e?.gone || (!all && r.gone.includes(m.key))) return; if (e) m = {...m, ...e}; if (m.poll?.dur) m.poll = {...m.poll, end: ms(m.ts) + m.poll.dur * 6e4}; out.push({...m, room: a.id}); };
   a.옛글.forEach((m, k) => add({...m, by: 'ar', key: 'p' + k}));
   a.대본.forEach((m, i) => add({...m, by: 'ar', key: 's' + i, i}));
   for (const x of r.items) {
@@ -107,9 +107,12 @@ function timeline(a, all) {
 const lastOf = a => timeline(a).at(-1);
 const stamp = (a, t = now()) => { const l = timeline(a, true).at(-1)?.ts || ''; return t < l ? l : t; };      // 시각은 앞 메시지보다 빨라지지 않는다
 
-const call = s => callAs(s, S.nick);
-const textOf = m => m.by === 'me' ? m.text || '' : call(m.text);
-const preview = m => m.by === 'me' && !m.media ? m.text || '' : call(briefOf(m));
+/* 팬이 채팅방마다 정하는 것: name 채팅방 이름, nick 불릴 애칭, badge ARTIST 뱃지, mute 알림 끄기. 비워 두면 원래 이름을 쓴다 */
+const roomName = a => room(a).name || a.이름;
+const nickOf = id => S.rooms[id]?.nick || S.nick;
+const call = (s, id) => callAs(s, nickOf(id));
+const textOf = m => m.by === 'me' ? m.text || '' : call(m.text, m.room);
+const preview = m => m.by === 'me' && !m.media ? m.text || '' : call(briefOf(m), m.room);
 
 /* ---------- 레벨: 가장 오래 구독한 날수로 정해진다 ---------- */
 const LEVELS = [[1, 30], [50, 50], [100, 100], [200, 150], [365, 200]];      // [며칠부터, 글자 수]

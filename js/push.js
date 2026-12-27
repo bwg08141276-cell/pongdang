@@ -64,10 +64,17 @@ const PUSH = {
       toast('알림을 켜는 중이에요');
       const sub = await this.subscribe(), {now} = await this.call('/latest');
       await this.memo('seen', {due: now, ids: []}); await this.memo('hello', true);
-      const r = await this.call('/sub', {endpoint: sub.endpoint}); if (r.error) throw new Error(r.error);
+      const r = await this.call('/sub', {endpoint: sub.endpoint, mute: await this.muted()}); if (r.error) throw new Error(r.error);
       S.push = Date.now(); save(); toast('알림을 켰어요');
     } catch (e) { console.error(e); toast('알림을 켜지 못했어요. 잠시 뒤에 다시 해 주세요'); } finally { this.busy = false; }
     this.draw();
+  },
+  // 알림을 끈 채팅방. 서버는 그 방만의 새 글로는 이 기기를 깨우지 않고, 여러 방의 글이 겹치면 sw.js 가 거른다
+  async muted() { const list = ARTISTS.filter(a => room(a).mute).map(a => a.id); await this.memo('mute', list); return list; },
+  async mute() {
+    const mute = await this.muted(); if (this.state !== 'on') return;
+    const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+    if (sub) { const r = await this.call('/sub', {endpoint: sub.endpoint, mute}); if (r.error) throw new Error(r.error); }
   },
   async off() {
     if (!S.push) return;
@@ -84,7 +91,7 @@ const PUSH = {
       for (const n of await (await navigator.serviceWorker.getRegistration())?.getNotifications() || []) if (n.tag !== 'hello') n.close();
     };
     document.addEventListener('visibilitychange', seen); seen().catch(() => {});
-    if (this.state === 'on' && Date.now() - S.push > 864e5) try { await this.call('/sub', {endpoint: (await this.subscribe()).endpoint}); S.push = Date.now(); save(); } catch (e) { console.error(e); }
+    if (this.state === 'on' && Date.now() - S.push > 864e5) try { await this.call('/sub', {endpoint: (await this.subscribe()).endpoint, mute: await this.muted()}); S.push = Date.now(); save(); } catch (e) { console.error(e); }
   },
   // 관리자가 보낸 글이 서버에 올라간 직후. 실패해도 알림 서버가 1분 안에 스스로 찾는다
   ping() { if (this.on && PUSH_URL !== 'demo') fetch(PUSH_URL + '/ping', {method: 'POST', keepalive: true}).catch(() => {}); },

@@ -341,6 +341,33 @@ label:has(input[type=file]:focus-visible){outline:2px solid var(--pt);border-rad
 .viewer video{width:100%;max-height:100%}
 .fail{text-align:center}.fail b{font-size:18px!important;letter-spacing:0!important}.fail p{font-size:13px;margin:4px 0 18px}
 
+/* ---------- 채팅방 오른쪽 메뉴, 채팅방 설정 ---------- */
+#layer.side{justify-content:flex-end;align-items:stretch;background:#0009}
+.drawer{width:70%;max-width:310px;background:#fff;display:flex;flex-direction:column;padding-top:calc(var(--top) + 4px);animation:in .3s var(--move)}
+.drawer header{display:flex;justify-content:flex-end;gap:2px;padding:0 6px;height:48px;border-bottom:1px solid var(--line)}
+.drawer header .mute{color:#a9a9b1}.drawer header .on{color:#f2b705}.drawer header .on svg{fill:currentColor}
+.drawer .scroll{padding:10px 12px}
+.drawer .friend{min-height:62px;gap:14px;padding:0 6px}
+.drawer .friend .face{width:44px;height:44px}
+.drawer .friend .artist{display:block;width:max-content;margin:0 0 2px}
+.drawer .friend b{max-width:none;flex:1;overflow:hidden;text-overflow:ellipsis}
+.drawer .friend:first-child b{font-weight:400}
+.face.ring{border:1.5px solid #b98cf0;padding:1.5px;outline:0}
+.owner{display:grid;gap:8px;margin-top:12px}
+.owner button{display:flex;align-items:center;gap:20px;min-height:54px;padding:0 16px;border-radius:12px;background:#f8f5ff}
+.owner svg{color:var(--pt);width:22px;height:22px}
+.duo{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.duo button{display:grid;justify-items:center;align-content:center;gap:4px;height:72px;font-size:11px;color:var(--sub)}
+.duo svg{color:var(--ink)}
+.leave{display:flex;align-items:center;justify-content:flex-end;gap:12px;height:calc(60px + var(--bot));padding:0 20px var(--bot);background:var(--fill);color:var(--sub)}
+.leave svg{width:22px;height:22px;stroke-width:1.2}
+.faceBtn.plain .face{border:0;padding:0}
+.chat b svg{display:inline-block;width:14px;height:14px;margin-inline-start:5px;vertical-align:-2px;color:#a9a9b1}
+.option .set{min-height:68px}.option .set small{margin-top:3px}
+.option .set em{background:none;margin:0;padding:0;color:var(--pt);font-size:14px;font-weight:400;max-width:45%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.option .set>svg{width:17px;height:17px;color:var(--pt);margin-inline-start:-6px}
+#roomSetForm .field{margin-bottom:8px}#roomSetForm .fine{margin:0 0 18px}
+
 /* ---------- 관리자 ---------- */
 .desk .friend svg{width:17px;height:17px;color:var(--pt)}
 .desk .friend .none svg{width:62%;height:62%;color:#fff}
