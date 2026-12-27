@@ -115,7 +115,7 @@ const textOf = m => m.by === 'me' ? m.text || '' : call(m.text, m.room);
 const preview = m => m.by === 'me' && !m.media ? m.text || '' : call(briefOf(m), m.room);
 
 /* ---------- 레벨: 가장 오래 구독한 날수로 정해진다 ---------- */
-const LEVELS = [[1, 30], [50, 50], [100, 100], [200, 150], [365, 200]];      // [며칠부터, 글자 수]
+const LEVELS = [[1, 30], [20, 50], [30, 100], [50, 150], [100, 200]];      // [며칠부터, 글자 수]
 const level = () => {
   const days = Math.max(1, ...subs().map(a => daysSince(room(a).sub))), i = LEVELS.findLastIndex(l => days >= l[0]);
   return {days, lv: i + 1, limit: LEVELS[i][1], from: LEVELS[i][0], next: LEVELS[i + 1]?.[0]};
