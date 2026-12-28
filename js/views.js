@@ -94,10 +94,10 @@ function pollState(p, vote, page, id) {
   const left = Math.ceil((p.end - Date.now()) / 6e4), closed = left <= 0, until = stampOf(new Date(p.end)), fixed = p.opts.some(o => o[1] > 0);
   if (!fixed && CLOUD.on && id) {                            // 모두의 표를 센다. 숫자를 못 읽었으면 내 표만
     const v = CLOUD.counts[id]?.v || (vote != null ? {['o' + vote]: 1} : {}), n = p.opts.map((_, k) => v['o' + k] || 0), all = n.reduce((x, y) => x + y, 0);
-    return {closed, when: closed ? '마감된 투표' : page && left < 60 ? `${left}분 남음` : `${dateSlash(until).slice(2)} ${clock(until)}까지`, rate: k => all ? Math.round(n[k] / all * 100) : 0, sum: `${all}명 참여`};
+    return {closed, when: closed ? '마감된 투표' : page && left < 60 ? `${left}분 남음` : `${dateSlash(until).slice(2)} ${clock(until)}까지`, rate: k => all ? Math.round(n[k] / all * 100) : 0, count: all};
   }
   return {closed, when: closed ? '마감된 투표' : page && left < 60 ? `${left}분 남음` : `${dateSlash(until).slice(2)} ${clock(until)}까지`,
-    rate: k => fixed ? p.opts[k][1] : vote === k ? 100 : 0, sum: fixed ? '전체 구독자 투표 결과' : `${vote == null ? 0 : 1}명 참여`};   // 결과를 정해 두지 않은 투표는 내 표만 센다
+    rate: k => fixed ? p.opts[k][1] : vote === k ? 100 : 0, count: fixed ? null : vote == null ? 0 : 1};   // 결과를 정해 두지 않은 투표는 내 표만 센다
 }
 const secs = n => `${Math.floor(n / 60)}:${pad(Math.floor(n % 60))}`;
 const waves = '<i>' + BARS.map(x => `<s style="height:${x}px"></s>`).join('') + '</i>';
@@ -254,7 +254,7 @@ const PAGES = {
 function pollHtml(a, m, pick) {
   const r = room(a), vote = r.votes[m.key], s = pollState(m.poll, vote, true, m.id), done = s.closed || (vote != null && pick == null), on = pick ?? vote;
   return `<header class="bar">${btn('close', 'x', '닫기')}<h1></h1><span></span></header><div class="scroll pad"><div class="asker">${face(a)}<span><b>${badgeOf(a)}${esc(a.이름)}</b><small>${dateSlash(m.ts)} ${clock(m.ts)}</small></span></div>
-    <h2 class="ask">${esc(call(m.poll.ask, a.id))}</h2><p class="when">${s.when}${done ? ` · ${s.sum}` : ''}</p>
+    <h2 class="ask">${esc(call(m.poll.ask, a.id))}</h2><p class="when">${s.when}${!done ? '' : s.count == null ? ' · 전체 구독자 투표 결과' : OWNER.on ? ` · ${s.count}명 참여 (관리자에게만 보여요)` : ''}</p>
     <div role="radiogroup" aria-label="${esc(call(m.poll.ask, a.id))}">${m.poll.opts.map(([t], k) => `<button class="opt ${done ? 'done' : ''}" role="radio" aria-checked="${k === on}" data-do="pickOpt:${k}" ${done ? 'disabled' : ''}>${done ? `<s style="width:${s.rate(k)}%"></s>` : ''}<i>${I.check}</i><span>${esc(call(t, a.id))}</span>${done ? `<em>${s.rate(k)}%</em>` : ''}</button>`).join('')}</div></div>
     ${s.closed ? '<button class="dock wide" disabled>투표가 끝났어요</button>' : done ? '<button class="dock wide quiet" data-do="revote">다시 투표하기</button>' : `<button class="dock wide" data-do="vote" ${on == null ? 'disabled' : ''}>투표하기</button>`}`;
 }
